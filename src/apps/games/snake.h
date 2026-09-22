@@ -1,6 +1,6 @@
 #pragma once
 
-void handleSnake();
+void handleSnake(char key);
 
 void resetSnake();
 void spawnFood();

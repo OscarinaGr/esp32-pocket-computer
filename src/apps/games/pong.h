@@ -1,7 +1,7 @@
 #pragma once
 
 
-void handlePong();
+void handlePong(char key);
 
 void resetPong();
 void movePongBall();

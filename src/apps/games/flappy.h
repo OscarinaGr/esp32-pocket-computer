@@ -1,7 +1,7 @@
 #pragma once
 
 
-void handleFlappy();
+void handleFlappy(char key);
 
 void resetFlappy();
 void moveFlappy();

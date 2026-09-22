@@ -260,10 +260,10 @@ void drawSnake() {
 }
 
 
-void handleSnake() {
-
-  char key = getKey();
-
+// CHANGED: takes the key already read once this frame by
+// handleGames() instead of calling getKey() itself -- avoids
+// the double-read-per-frame bug (see games.cpp).
+void handleSnake(char key) {
 
   if (snakeGameOver) {
 

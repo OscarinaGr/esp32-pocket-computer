@@ -112,9 +112,12 @@ void drawFlappy() {
 }
 
 
-void handleFlappy() {
-
-  char key = getKey();
+// CHANGED: takes the key already read once this frame by
+// handleGames() instead of calling getKey() itself -- avoids
+// the double-read-per-frame bug (see games.cpp). This is the
+// fix that matters most here, since Flappy's entire control
+// scheme lives on getKey().
+void handleFlappy(char key) {
 
   if (flapGameOver) {
 
@@ -150,5 +153,3 @@ void handleFlappy() {
 
   drawFlappy();
 }
-
-

@@ -104,9 +104,10 @@ void drawPong() {
 }
 
 
-void handlePong() {
-
-  char key = getKey();
+// CHANGED: takes the key already read once this frame by
+// handleGames() instead of calling getKey() itself -- avoids
+// the double-read-per-frame bug (see games.cpp).
+void handlePong(char key) {
 
   if (pongGameOver) {
 

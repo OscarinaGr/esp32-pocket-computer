@@ -163,12 +163,28 @@ const unsigned char* gameLogos[GAME_COUNT] = {
 
 // Rename these to whatever your actual game entry points are
 // called (e.g. runSnake(), snakeLoop(), etc).
-typedef void (*GameHandlerFn)();
+//
+// CHANGED: handlers now take the single key value read this
+// frame in handleGames(), instead of each game calling
+// getKey() itself. See handleGames() for why.
+typedef void (*GameHandlerFn)(char key);
 
 GameHandlerFn gameHandlers[GAME_COUNT] = {
     handleSnake,
     handlePong,
     handleFlappy
+};
+
+// Reset entry points, called once when a game is launched from
+// the carousel so state doesn't start zero-initialized (this is
+// what was making Snake report GAME_OVER on frame one -- nothing
+// had ever called resetSnake()).
+typedef void (*GameResetFn)();
+
+GameResetFn gameResetters[GAME_COUNT] = {
+    resetSnake,
+    resetPong,
+    resetFlappy
 };
 
 // ============================================================
@@ -195,9 +211,11 @@ static int animationDirection = 0;
 // ============================================================
 // INPUT
 // ============================================================
-static void handleGameLauncherInput() {
-
-    char key = getKey();
+//
+// CHANGED: takes the key already read by handleGames() this
+// frame instead of calling getKey() again. Joystick paging is
+// unaffected -- it never went through getKey() to begin with.
+static void handleGameLauncherInput(char key) {
 
     // Joystick paging
     int horizontal = joyHorizontal();
@@ -240,6 +258,7 @@ static void handleGameLauncherInput() {
 
     // Select: keypad '#' or B1 (translated to 'D' by getKey()).
     if (key == '#' || key == 'D') {
+        gameResetters[selectedGame]();
         gameAppState = GAME_STATE_PLAYING;
         return;
     }
@@ -467,6 +486,15 @@ void handleGames() {
         gameAppState = GAME_STATE_LAUNCHER;
     }
 
+    // Read input exactly once per frame and hand it down to
+    // whichever state needs it. Previously this was read once
+    // here AND again inside each game's own handle*() function,
+    // which meant a single physical press could be consumed by
+    // the first getKey() call and never seen by the second --
+    // that's what broke Flappy (all-getKey()-driven) and quietly
+    // ate restart/keypad input in Snake and Pong too.
+    char key = getKey();
+
     if (gameAppState == GAME_STATE_PLAYING) {
 
         // Global back-to-launcher check, handled HERE rather than
@@ -475,16 +503,16 @@ void handleGames() {
         // snake/pong/flappy knowing the launcher's state machine
         // exists. If a game needs '*' for its own controls, give
         // it a different key and keep this one reserved for exit.
-        if (getKey() == '*') {
+        if (key == '*') {
             gameAppState = GAME_STATE_LAUNCHER;
             animationOffset = 0;
             return;
         }
 
-        gameHandlers[selectedGame]();
+        gameHandlers[selectedGame](key);
         return;
     }
 
-    handleGameLauncherInput();
+    handleGameLauncherInput(key);
     drawGameLauncher();
 }
