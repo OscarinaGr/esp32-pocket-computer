@@ -5,6 +5,9 @@ struct JoyDir {
   bool up, down, left, right;
 };
 
+int readJoystickYRaw();
+int joystickYPosition(int minValue, int maxValue);
+
 int getJoystickX();
 int getJoystickY();
 

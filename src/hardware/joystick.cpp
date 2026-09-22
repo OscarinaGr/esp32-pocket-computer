@@ -33,7 +33,19 @@ unsigned long lastJoyYTime = 0;
 unsigned long lastJoyXTime = 0;
 
 
+int readJoystickYRaw() {
+    int raw = analogRead(JOY_Y_PIN);
 
+    if (JOY_INVERT_Y)
+        raw = 4095 - raw;
+
+    return raw;
+}
+
+int joystickYPosition(int minValue, int maxValue) {
+    int raw = readJoystickYRaw();
+    return map(raw, 0, 4095, minValue, maxValue);
+}
 
 
 // Discrete, debounced vertical read for scrolling menus/lists.
