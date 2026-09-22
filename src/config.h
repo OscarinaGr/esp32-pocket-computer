@@ -1,5 +1,7 @@
 #pragma once
 
+#include <SPI.h>
+
 // OLED
 constexpr int SCREEN_WIDTH = 128;
 constexpr int SCREEN_HEIGHT = 64;
@@ -19,3 +21,5 @@ constexpr int SD_CS = 5;
 constexpr int SD_SCK = 18;
 constexpr int SD_MISO = 19;
 constexpr int SD_MOSI = 23;
+
+extern SPIClass sdSPI;

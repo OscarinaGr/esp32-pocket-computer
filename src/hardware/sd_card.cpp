@@ -3,6 +3,8 @@
 #include "display.h"
 #include "sd_card.h"
 
+SPIClass sdSPI(VSPI);
+
 void initSD() {
   sdSPI.begin(
     SD_SCK,
