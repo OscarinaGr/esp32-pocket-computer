@@ -6,6 +6,7 @@
 #include "../../hardware/display.h"
 #include "../../hardware/joystick.h"
 
+#include "games.h"
 #include "game_scores.h"
 
 // ============================================================

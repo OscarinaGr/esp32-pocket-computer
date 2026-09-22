@@ -6,35 +6,33 @@ namespace {
 
     const char* SCORE_FILE = "/config/game_scores.txt";
 
-    int snakeHighScore = 0;
-    int pongHighScore = 0;
-    int flappyHighScore = 0;
+    int highScores[3] = {
+        0, // Snake
+        0, // Pong
+        0  // Flappy
+    };
 
-    int* getScorePointer(GameId game) {
+    // --------------------------------------------------------
+    // Game indices
+    // --------------------------------------------------------
 
-        switch (game) {
-
-            case GAME_SNAKE:
-                return &snakeHighScore;
-
-            case GAME_PONG:
-                return &pongHighScore;
-
-            case GAME_FLAPPY:
-                return &flappyHighScore;
-
-            default:
-                return nullptr;
-        }
-    }
+    const int SNAKE_INDEX  = 0;
+    const int PONG_INDEX   = 1;
+    const int FLAPPY_INDEX = 2;
 
 }
 
+
+// ============================================================
+// LOAD SCORES
+// ============================================================
+
 void loadGameScores() {
 
-    snakeHighScore = 0;
-    pongHighScore = 0;
-    flappyHighScore = 0;
+    // Defaults
+    highScores[SNAKE_INDEX] = 0;
+    highScores[PONG_INDEX] = 0;
+    highScores[FLAPPY_INDEX] = 0;
 
     String data;
 
@@ -68,13 +66,13 @@ void loadGameScores() {
             int score = value.toInt();
 
             if (name == "snake") {
-                snakeHighScore = score;
+                highScores[SNAKE_INDEX] = score;
             }
             else if (name == "pong") {
-                pongHighScore = score;
+                highScores[PONG_INDEX] = score;
             }
             else if (name == "flappy") {
-                flappyHighScore = score;
+                highScores[FLAPPY_INDEX] = score;
             }
         }
 
@@ -82,21 +80,62 @@ void loadGameScores() {
     }
 }
 
+
+// ============================================================
+// SAVE SCORES
+// ============================================================
+
 void saveGameScores() {
 
     String data;
 
     data += "snake=";
-    data += snakeHighScore;
+    data += highScores[SNAKE_INDEX];
     data += "\n";
 
     data += "pong=";
-    data += pongHighScore;
+    data += highScores[PONG_INDEX];
     data += "\n";
 
     data += "flappy=";
-    data += flappyHighScore;
+    data += highScores[FLAPPY_INDEX];
     data += "\n";
 
     sdWriteText(SCORE_FILE, data);
+}
+
+
+// ============================================================
+// GET HIGH SCORE
+// ============================================================
+
+int getHighScore(int gameIndex) {
+
+    if (gameIndex < 0 || gameIndex >= 3) {
+        return 0;
+    }
+
+    return highScores[gameIndex];
+}
+
+
+// ============================================================
+// UPDATE HIGH SCORE
+// ============================================================
+
+bool updateHighScore(int gameIndex, int score) {
+
+    if (gameIndex < 0 || gameIndex >= 3) {
+        return false;
+    }
+
+    if (score <= highScores[gameIndex]) {
+        return false;
+    }
+
+    highScores[gameIndex] = score;
+
+    saveGameScores();
+
+    return true;
 }

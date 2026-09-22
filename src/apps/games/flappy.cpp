@@ -5,6 +5,7 @@
 #include "../../hardware/joystick.h"
 #include "../../hardware/display.h"
 
+#include "games.h"
 #include "game_scores.h"
 
 #include <Arduino.h>

@@ -144,13 +144,6 @@ const unsigned char flappyLogo[] PROGMEM = {
 // GAME DATA
 // ============================================================
 
-enum GameIndex {
-    GAME_SNAKE = 0,
-    GAME_PONG,
-    GAME_FLAPPY,
-    GAME_COUNT
-};
-
 const char* gameNames[GAME_COUNT] = {
     "SNAKE",
     "PONG",
