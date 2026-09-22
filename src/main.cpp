@@ -57,7 +57,7 @@ void loop() {
       handleNotes();
       break;
 
-    case APP_FILES:
+    case APP_FILE_BROWSER:
       handleFileBrowser();
       break;
 
@@ -81,20 +81,13 @@ void loop() {
       handleCalculator();
       break;
 
-    case APP_SNAKE:
-      handleSnake();
-      break;
-
-    case APP_PONG:
-      handlePong();
-      break;
-
-    case APP_FLAPPY:
-      handleFlappy();
+    case APP_GAMES:
+      handleGames();
       break;
 
     case APP_WIKIREADER:
-      handleWikiReader();
+      // handleWikiReader();
+      Serial.print("HandleWikiReader WorkInProgress");
       break;
 
     case APP_CLOCK_SETTINGS:
