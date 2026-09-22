@@ -95,3 +95,15 @@ void createDirectories() {
     }
   }
 }
+
+bool isSDReady() {
+  return SD.cardType() != CARD_NONE;
+}
+
+uint8_t getSDCardType() {
+  return SD.cardType();
+}
+
+uint64_t getSDCardSize() {
+  return SD.cardSize();
+}

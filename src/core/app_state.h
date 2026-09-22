@@ -24,4 +24,4 @@ enum AppState {
 
 };
 
-AppState currentApp = APP_HOME;
+extern AppState currentApp;
