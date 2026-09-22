@@ -1,8 +1,22 @@
 #pragma once
 
-#include <SPI.h>
-
-SPIClass sdSPI(VSPI);
+#include <Arduino.h>
 
 void initSD();
 void createDirectories();
+
+bool isSDReady();
+uint8_t getSDCardType();
+uint64_t getSDCardSize();
+
+bool sdFileExists(const char* path);
+bool sdReadText(const char* path, String& output);
+bool sdAppendLine(const char* path, const String& text);
+
+bool sdListDirectory(
+    const char* path,
+    String* names,
+    bool* isDirectory,
+    int maxEntries,
+    int& count
+);

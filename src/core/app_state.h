@@ -1,12 +1,14 @@
 #pragma once
 
+#include <Arduino.h>
+
 enum AppState {
 
   APP_HOME,
 
   APP_CALENDAR,
   APP_NOTES,
-  APP_FILES,
+  APP_FILE_BROWSER,
   APP_FILE_VIEWER,
 
   APP_WIFI,
@@ -14,9 +16,7 @@ enum AppState {
   APP_DIAGNOSTICS,
 
   APP_CALCULATOR,
-  APP_SNAKE,
-  APP_PONG,
-  APP_FLAPPY,
+  APP_GAMES,
 
   APP_WIKIREADER,
 
@@ -24,4 +24,5 @@ enum AppState {
 
 };
 
-AppState currentApp = APP_HOME;
+extern AppState currentApp;
+extern String openedFile;
