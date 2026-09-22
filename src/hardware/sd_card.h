@@ -11,6 +11,7 @@ uint64_t getSDCardSize();
 
 bool sdFileExists(const char* path);
 bool sdReadText(const char* path, String& output);
+bool sdWriteText(const char* path, const String& text);
 bool sdAppendLine(const char* path, const String& text);
 
 bool sdListDirectory(

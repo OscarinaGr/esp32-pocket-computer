@@ -9,6 +9,8 @@
 #include "../../core/app_state.h"
 #include "../../core/navigation.h"
 
+#include "game_scores.h"
+
 // ============================================================
 // GAME HANDLERS
 // ============================================================
@@ -484,6 +486,8 @@ void handleGames() {
         selectedGame = 0;
         animationOffset = 0;
         gameAppState = GAME_STATE_LAUNCHER;
+
+        loadGameScores();
     }
 
     // Read input exactly once per frame and hand it down to
