@@ -1,7 +1,5 @@
 #include "games.h"
 
-#include "games.h"
-
 #include <Arduino.h>
 
 #include "../../hardware/display.h"
@@ -9,6 +7,7 @@
 #include "../../hardware/keypad.h"
 
 #include "../../core/navigation.h"
+#include "../../core/app_state.h"
 
 // ============================================================
 // GAME HANDLERS
@@ -26,6 +25,11 @@
 // ============================================================
 // BUTTON PINS
 // ============================================================
+//
+// NOTE: these appear unused now that input goes through
+// getKey()/buttonPressed() in keypad.cpp. Left in place in
+// case something else on your board still reads them directly;
+// remove if they're truly dead.
 
 #define SELECT_PIN 16
 #define BACK_PIN   17
@@ -144,9 +148,26 @@ const unsigned char* gameLogos[GAME_COUNT] = {
     flappyLogo
 };
 
+// Rename these to whatever your actual game entry points are
+// called (e.g. runSnake(), snakeLoop(), etc).
+typedef void (*GameHandlerFn)();
+
+GameHandlerFn gameHandlers[GAME_COUNT] = {
+    handleSnake,
+    handlePong,
+    handleFlappy
+};
+
 // ============================================================
 // LAUNCHER STATE
 // ============================================================
+
+enum GameAppState {
+    GAME_STATE_LAUNCHER,
+    GAME_STATE_PLAYING
+};
+
+static GameAppState gameAppState = GAME_STATE_LAUNCHER;
 
 static int selectedGame = 0;
 
@@ -164,69 +185,55 @@ static int animationDirection = 0;
 static void handleGameLauncherInput() {
 
     char key = getKey();
-    unsigned long now = millis();
 
-    // Joystick
+    // Joystick paging
     int horizontal = joyHorizontal();
 
     if (horizontal < 0) {
-        selectedGame--;
-
-        if (selectedGame < 0)
-            selectedGame = GAME_COUNT - 1;
-
+        selectedGame = (selectedGame - 1 + GAME_COUNT) % GAME_COUNT;
         animationDirection = 1;
         animationOffset = 12;
-
         return;
     }
 
     if (horizontal > 0) {
-        selectedGame++;
-
-        if (selectedGame >= GAME_COUNT)
-            selectedGame = 0;
-
+        selectedGame = (selectedGame + 1) % GAME_COUNT;
         animationDirection = -1;
         animationOffset = 12;
-
         return;
     }
 
-    // Keypad
+    // Keypad paging (mirrors joystick).
+    //
+    // IMPORTANT: 'D' is deliberately NOT bound here. getKey()
+    // maps the physical B1 (select) button to 'D', so if 'D'
+    // also meant "page right" here, pressing the select button
+    // would page instead of selecting -- which is exactly the
+    // bug this fixes. Only the literal keypad '6' key pages
+    // right; 'D' falls through to the select check below.
     if (key == '4' || key == 'A') {
-        selectedGame--;
-
-        if (selectedGame < 0)
-            selectedGame = GAME_COUNT - 1;
-
+        selectedGame = (selectedGame - 1 + GAME_COUNT) % GAME_COUNT;
         animationDirection = 1;
         animationOffset = 12;
-
         return;
     }
 
-    if (key == '6' || key == 'D') {
-        selectedGame++;
-
-        if (selectedGame >= GAME_COUNT)
-            selectedGame = 0;
-
+    if (key == '6') {
+        selectedGame = (selectedGame + 1) % GAME_COUNT;
         animationDirection = -1;
         animationOffset = 12;
-
         return;
     }
 
-    // Select
-    if (key == '#') {
-        // launch selected game
+    // Select: keypad '#' or B1 (translated to 'D' by getKey()).
+    if (key == '#' || key == 'D') {
+        gameAppState = GAME_STATE_PLAYING;
         return;
     }
 
-    // Back
+    // Back: keypad '*' or B2 (translated to '*' by getKey()).
     if (key == '*') {
-        // currentApp = APP_HOME;
+        currentApp = APP_HOME;
         return;
     }
 }
@@ -384,8 +391,6 @@ static void drawGameLauncher() {
     // Three-card carousel
     // --------------------------------------------------------
 
-    int spacing = 57;
-
     int leftIndex =
         (selectedGame - 1 + GAME_COUNT) % GAME_COUNT;
 
@@ -446,9 +451,19 @@ void handleGames() {
         launcherInitialized = true;
         selectedGame = 0;
         animationOffset = 0;
+        gameAppState = GAME_STATE_LAUNCHER;
+    }
+
+    if (gameAppState == GAME_STATE_PLAYING) {
+        // Hand off entirely to the selected game's own loop/input
+        // handling. That game is responsible for calling back to
+        // GAME_STATE_LAUNCHER (e.g. on its own back/'*' handling)
+        // when it wants to return here -- adjust to however your
+        // game modules signal "exit to launcher".
+        gameHandlers[selectedGame]();
+        return;
     }
 
     handleGameLauncherInput();
-
     drawGameLauncher();
 }

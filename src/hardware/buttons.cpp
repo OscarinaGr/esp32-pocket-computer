@@ -5,8 +5,8 @@
 // BUTTONS (SELECT / BACK)
 // ============================================================
 
-constexpr int BUTTON_1 = 16;   // SELECT
-constexpr int BUTTON_2 = 17;   // BACK
+int BUTTON_1 = 16;   // SELECT
+int BUTTON_2 = 17;   // BACK
 
 unsigned long lastButton1Time = 0;
 unsigned long lastButton2Time = 0;

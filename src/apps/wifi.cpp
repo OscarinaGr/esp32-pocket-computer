@@ -1,5 +1,7 @@
 #include "wifi.h"
 
+#include <WIFi.h>
+
 #include "../core/navigation.h"
 
 #include "../input/t9.h"

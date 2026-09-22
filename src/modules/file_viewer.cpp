@@ -39,7 +39,7 @@ void handleFileViewer() {
         display.display();
 
         if (getKey() == '*')
-            currentApp = APP_FILES;
+            currentApp = APP_FILE_BROWSER;
 
         return;
     }
@@ -68,7 +68,7 @@ void handleFileViewer() {
         display.display();
 
         if (getKey() == '*')
-            currentApp = APP_FILES;
+            currentApp = APP_FILE_BROWSER;
 
         return;
     }
@@ -142,6 +142,6 @@ void handleFileViewer() {
     if (key == '*') {
 
         currentApp =
-            APP_FILES;
+            APP_FILE_BROWSER;
     }
 }

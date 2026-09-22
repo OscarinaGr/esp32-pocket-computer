@@ -1,1600 +1,1600 @@
-#include "wiki_reader.h"
+// #include "wiki_reader.h"
 
-#include <HTTPClient.h>
-#include <ArduinoJson.h>
+// #include <HTTPClient.h>
+// #include <ArduinoJson.h>
 
-#include "../hardware/display.h"
-#include "../hardware/joystick.h"
-#include "../hardware/keypad.h"
+// #include "../hardware/display.h"
+// #include "../hardware/joystick.h"
+// #include "../hardware/keypad.h"
 
-#include "../core/navigation.h"
+// #include "../core/navigation.h"
 
-#include "../input/t9.h"
+// #include "../input/t9.h"
 
-// ============================================================
-// WIKIREADER
-// ============================================================
+// // ============================================================
+// // WIKIREADER
+// // ============================================================
 
-enum WikiScreen {
-  WIKI_MENU,
-  WIKI_SEARCH,
-  WIKI_RESULT,
-  WIKI_LIBRARY,
-  WIKI_LIBRARY_VIEW
-};
+// enum WikiScreen {
+//   WIKI_MENU,
+//   WIKI_SEARCH,
+//   WIKI_RESULT,
+//   WIKI_LIBRARY,
+//   WIKI_LIBRARY_VIEW
+// };
 
-WikiScreen wikiScreen = WIKI_MENU;
+// WikiScreen wikiScreen = WIKI_MENU;
 
-String wikiQuery = "";
-String wikiResult = "";
+// String wikiQuery = "";
+// String wikiResult = "";
 
-String wikiTitle = "";
-String wikiSummary = "";
-String wikiURL = "";
+// String wikiTitle = "";
+// String wikiSummary = "";
+// String wikiURL = "";
 
-bool wikiCapsOn = false;
+// bool wikiCapsOn = false;
 
-int wikiPage = 0;
-int wikiScroll = 0;
+// int wikiPage = 0;
+// int wikiScroll = 0;
 
-const int WIKI_PAGE_COUNT = 2;
+// const int WIKI_PAGE_COUNT = 2;
 
 
-// ------------------------------------------------------------
-// WIKI LIBRARY
-// ------------------------------------------------------------
+// // ------------------------------------------------------------
+// // WIKI LIBRARY
+// // ------------------------------------------------------------
 
-#define WIKI_LIBRARY_MAX 20
+// #define WIKI_LIBRARY_MAX 20
 
-String wikiLibraryNames[WIKI_LIBRARY_MAX];
-String wikiLibraryPaths[WIKI_LIBRARY_MAX];
+// String wikiLibraryNames[WIKI_LIBRARY_MAX];
+// String wikiLibraryPaths[WIKI_LIBRARY_MAX];
 
-int wikiLibraryCount = 0;
-int wikiLibraryIndex = 0;
+// int wikiLibraryCount = 0;
+// int wikiLibraryIndex = 0;
 
-String wikiOpenedLibraryPath = "";
+// String wikiOpenedLibraryPath = "";
 
 
-// ------------------------------------------------------------
-// WIKI TEXT LAYOUT
-// ------------------------------------------------------------
+// // ------------------------------------------------------------
+// // WIKI TEXT LAYOUT
+// // ------------------------------------------------------------
 
-const int WIKI_CHARS_PER_LINE = 20;
-const int WIKI_VISIBLE_LINES = 4;
+// const int WIKI_CHARS_PER_LINE = 20;
+// const int WIKI_VISIBLE_LINES = 4;
 
 
 
 
-// ============================================================
-// URL ENCODING
-// ============================================================
+// // ============================================================
+// // URL ENCODING
+// // ============================================================
 
-String urlEncode(String text) {
+// String urlEncode(String text) {
 
-  String encoded = "";
+//   String encoded = "";
 
-  const char *hex = "0123456789ABCDEF";
+//   const char *hex = "0123456789ABCDEF";
 
-  for (int i = 0; i < text.length(); i++) {
+//   for (int i = 0; i < text.length(); i++) {
 
-    char c = text[i];
+//     char c = text[i];
 
-    if (
-      (c >= 'a' && c <= 'z') ||
-      (c >= 'A' && c <= 'Z') ||
-      (c >= '0' && c <= '9') ||
-      c == '-' ||
-      c == '_' ||
-      c == '.' ||
-      c == '~'
-    ) {
+//     if (
+//       (c >= 'a' && c <= 'z') ||
+//       (c >= 'A' && c <= 'Z') ||
+//       (c >= '0' && c <= '9') ||
+//       c == '-' ||
+//       c == '_' ||
+//       c == '.' ||
+//       c == '~'
+//     ) {
 
-      encoded += c;
+//       encoded += c;
 
-    } else if (c == ' ') {
+//     } else if (c == ' ') {
 
-      encoded += "%20";
+//       encoded += "%20";
 
-    } else {
+//     } else {
 
-      encoded += '%';
-      encoded += hex[(c >> 4) & 0x0F];
-      encoded += hex[c & 0x0F];
-    }
-  }
+//       encoded += '%';
+//       encoded += hex[(c >> 4) & 0x0F];
+//       encoded += hex[c & 0x0F];
+//     }
+//   }
 
-  return encoded;
-}
+//   return encoded;
+// }
 
-// ============================================================
-// WIKIPEDIA CROSS-CHECK
-// ============================================================
+// // ============================================================
+// // WIKIPEDIA CROSS-CHECK
+// // ============================================================
 
-bool wikipediaSearch(String query) {
+// bool wikipediaSearch(String query) {
 
-  wikiTitle = "";
-  wikiSummary = "";
-  wikiURL = "";
+//   wikiTitle = "";
+//   wikiSummary = "";
+//   wikiURL = "";
 
-  HTTPClient http;
+//   HTTPClient http;
 
-  String searchURL =
-    "https://en.wikipedia.org/w/api.php"
-    "?action=query"
-    "&list=search"
-    "&format=json"
-    "&utf8=1"
-    "&srlimit=1"
-    "&srsearch=" +
-    urlEncode(query);
+//   String searchURL =
+//     "https://en.wikipedia.org/w/api.php"
+//     "?action=query"
+//     "&list=search"
+//     "&format=json"
+//     "&utf8=1"
+//     "&srlimit=1"
+//     "&srsearch=" +
+//     urlEncode(query);
 
-  http.begin(searchURL);
+//   http.begin(searchURL);
 
-  int code = http.GET();
+//   int code = http.GET();
 
-  if (code != 200) {
+//   if (code != 200) {
 
-    Serial.print("Wikipedia search HTTP error: ");
-    Serial.println(code);
+//     Serial.print("Wikipedia search HTTP error: ");
+//     Serial.println(code);
 
-    http.end();
+//     http.end();
 
-    return false;
-  }
+//     return false;
+//   }
 
-  String payload = http.getString();
+//   String payload = http.getString();
 
-  http.end();
+//   http.end();
 
 
-  JsonDocument searchDoc;
+//   JsonDocument searchDoc;
 
-  DeserializationError error =
-    deserializeJson(searchDoc, payload);
+//   DeserializationError error =
+//     deserializeJson(searchDoc, payload);
 
-  if (error) {
+//   if (error) {
 
-    Serial.println("Wikipedia search JSON error");
+//     Serial.println("Wikipedia search JSON error");
 
-    return false;
-  }
+//     return false;
+//   }
 
 
-  JsonArray results =
-    searchDoc["query"]["search"];
+//   JsonArray results =
+//     searchDoc["query"]["search"];
 
-  if (
-    results.isNull() ||
-    results.size() == 0
-  ) {
+//   if (
+//     results.isNull() ||
+//     results.size() == 0
+//   ) {
 
-    return false;
-  }
+//     return false;
+//   }
 
 
-  String title =
-    results[0]["title"] | "";
+//   String title =
+//     results[0]["title"] | "";
 
-  if (title.length() == 0)
-    return false;
+//   if (title.length() == 0)
+//     return false;
 
 
-  // ----------------------------------------------------------
-  // Fetch Wikipedia summary
-  // ----------------------------------------------------------
+//   // ----------------------------------------------------------
+//   // Fetch Wikipedia summary
+//   // ----------------------------------------------------------
 
-  String summaryURL =
-    "https://en.wikipedia.org/api/rest_v1/page/summary/" +
-    urlEncode(title);
+//   String summaryURL =
+//     "https://en.wikipedia.org/api/rest_v1/page/summary/" +
+//     urlEncode(title);
 
-  HTTPClient summaryHTTP;
+//   HTTPClient summaryHTTP;
 
-  summaryHTTP.begin(summaryURL);
+//   summaryHTTP.begin(summaryURL);
 
-  int summaryCode =
-    summaryHTTP.GET();
+//   int summaryCode =
+//     summaryHTTP.GET();
 
-  if (summaryCode != 200) {
+//   if (summaryCode != 200) {
 
-    Serial.print("Wikipedia summary HTTP error: ");
-    Serial.println(summaryCode);
+//     Serial.print("Wikipedia summary HTTP error: ");
+//     Serial.println(summaryCode);
 
-    summaryHTTP.end();
+//     summaryHTTP.end();
 
-    return false;
-  }
+//     return false;
+//   }
 
-  String summaryPayload =
-    summaryHTTP.getString();
+//   String summaryPayload =
+//     summaryHTTP.getString();
 
-  summaryHTTP.end();
+//   summaryHTTP.end();
 
 
-  JsonDocument summaryDoc;
+//   JsonDocument summaryDoc;
 
-  error =
-    deserializeJson(
-      summaryDoc,
-      summaryPayload
-    );
+//   error =
+//     deserializeJson(
+//       summaryDoc,
+//       summaryPayload
+//     );
 
-  if (error) {
+//   if (error) {
 
-    Serial.println(
-      "Wikipedia summary JSON error"
-    );
+//     Serial.println(
+//       "Wikipedia summary JSON error"
+//     );
 
-    return false;
-  }
+//     return false;
+//   }
 
 
-  wikiTitle =
-    summaryDoc["title"] | title;
+//   wikiTitle =
+//     summaryDoc["title"] | title;
 
-  wikiSummary =
-    summaryDoc["extract"] | "";
+//   wikiSummary =
+//     summaryDoc["extract"] | "";
 
-  wikiURL =
-    summaryDoc["content_urls"]["desktop"]["page"] | "";
+//   wikiURL =
+//     summaryDoc["content_urls"]["desktop"]["page"] | "";
 
 
-  return (
-    wikiSummary.length() > 0
-  );
-}
+//   return (
+//     wikiSummary.length() > 0
+//   );
+// }
 
-// ============================================================
-// WIKIREADER
-// ============================================================
+// // ============================================================
+// // WIKIREADER
+// // ============================================================
 
-// ============================================================
-// WIKI MENU
-// ============================================================
+// // ============================================================
+// // WIKI MENU
+// // ============================================================
 
-void drawWikiMenu() {
+// void drawWikiMenu() {
 
-  display.clearDisplay();
+//   display.clearDisplay();
 
-  drawHeader("WIKIREADER");
+//   drawHeader("WIKIREADER");
 
-  display.setCursor(0, 18);
+//   display.setCursor(0, 18);
 
-  display.print("Search the web or");
+//   display.print("Search the web or");
 
-  display.setCursor(0, 28);
+//   display.setCursor(0, 28);
 
-  display.print("read saved research.");
+//   display.print("read saved research.");
 
 
-  static int selected = 0;
+//   static int selected = 0;
 
-  const char* options[] = {
-    "New Search",
-    "Library"
-  };
+//   const char* options[] = {
+//     "New Search",
+//     "Library"
+//   };
 
 
-  for (int i = 0; i < 2; i++) {
+//   for (int i = 0; i < 2; i++) {
 
-    int y = 40 + i * 9;
+//     int y = 40 + i * 9;
 
-    if (i == selected) {
+//     if (i == selected) {
 
-      display.fillRect(
-        0,
-        y - 1,
-        128,
-        9,
-        SSD1306_WHITE
-      );
+//       display.fillRect(
+//         0,
+//         y - 1,
+//         128,
+//         9,
+//         SSD1306_WHITE
+//       );
 
-      display.setTextColor(
-        SSD1306_BLACK
-      );
-    }
+//       display.setTextColor(
+//         SSD1306_BLACK
+//       );
+//     }
 
-    display.setCursor(2, y);
+//     display.setCursor(2, y);
 
-    display.print(
-      i == selected ? "> " : "  "
-    );
+//     display.print(
+//       i == selected ? "> " : "  "
+//     );
 
-    display.print(
-      options[i]
-    );
+//     display.print(
+//       options[i]
+//     );
 
-    display.setTextColor(
-      SSD1306_WHITE
-    );
-  }
+//     display.setTextColor(
+//       SSD1306_WHITE
+//     );
+//   }
 
 
-  display.display();
+//   display.display();
 
 
-  int vy = joyVertical();
+//   int vy = joyVertical();
 
-  if (vy < 0) {
+//   if (vy < 0) {
 
-    selected--;
+//     selected--;
 
-    if (selected < 0)
-      selected = 1;
-  }
+//     if (selected < 0)
+//       selected = 1;
+//   }
 
-  if (vy > 0) {
+//   if (vy > 0) {
 
-    selected++;
+//     selected++;
 
-    if (selected > 1)
-      selected = 0;
-  }
+//     if (selected > 1)
+//       selected = 0;
+//   }
 
 
-  char key = getKey();
+//   char key = getKey();
 
 
-  if (key == 'D') {
+//   if (key == 'D') {
 
-    if (selected == 0) {
+//     if (selected == 0) {
 
-      wikiQuery = "";
-      wikiCapsOn = false;
+//       wikiQuery = "";
+//       wikiCapsOn = false;
 
-      resetT9();
+//       resetT9();
 
-      wikiScreen = WIKI_SEARCH;
+//       wikiScreen = WIKI_SEARCH;
 
-    } else {
+//     } else {
 
-      scanWikiLibrary();
+//       scanWikiLibrary();
 
-      wikiLibraryIndex = 0;
+//       wikiLibraryIndex = 0;
 
-      wikiScreen = WIKI_LIBRARY;
-    }
-  }
+//       wikiScreen = WIKI_LIBRARY;
+//     }
+//   }
 
 
-  if (key == '*') {
+//   if (key == '*') {
 
-    resetWikiReader();
+//     resetWikiReader();
 
-    returnHome();
-  }
-}
+//     returnHome();
+//   }
+// }
 
 
-void handleWikiMenu() {
+// void handleWikiMenu() {
 
-  drawWikiMenu();
-}
+//   drawWikiMenu();
+// }
 
-// ============================================================
-// WIKI SEARCH
-// ============================================================
+// // ============================================================
+// // WIKI SEARCH
+// // ============================================================
 
-void drawWikiSearch() {
+// void drawWikiSearch() {
 
-  drawT9Input(
-    "SEARCH WEB",
-    wikiQuery,
-    wikiCapsOn
-  );
-}
+//   drawT9Input(
+//     "SEARCH WEB",
+//     wikiQuery,
+//     wikiCapsOn
+//   );
+// }
 
 
-void handleWikiSearch() {
+// void handleWikiSearch() {
 
-  drawWikiSearch();
+//   drawWikiSearch();
 
 
-  T9Action action =
-    handleT9Input(
-      wikiQuery,
-      wikiCapsOn
-    );
+//   T9Action action =
+//     handleT9Input(
+//       wikiQuery,
+//       wikiCapsOn
+//     );
 
 
-  if (action == T9_CANCEL) {
+//   if (action == T9_CANCEL) {
 
-    wikiQuery = "";
-    wikiCapsOn = false;
+//     wikiQuery = "";
+//     wikiCapsOn = false;
 
-    wikiScreen = WIKI_MENU;
+//     wikiScreen = WIKI_MENU;
 
-    return;
-  }
+//     return;
+//   }
 
 
-  if (action != T9_CONFIRM)
-    return;
+//   if (action != T9_CONFIRM)
+//     return;
 
 
-  if (wikiQuery.length() == 0) {
+//   if (wikiQuery.length() == 0) {
 
-    showMessage(
-      "ENTER SEARCH",
-      "Query is empty"
-    );
+//     showMessage(
+//       "ENTER SEARCH",
+//       "Query is empty"
+//     );
 
-    return;
-  }
+//     return;
+//   }
 
 
-  // ----------------------------------------------------------
-  // SEARCHING
-  // ----------------------------------------------------------
+//   // ----------------------------------------------------------
+//   // SEARCHING
+//   // ----------------------------------------------------------
 
-  display.clearDisplay();
+//   display.clearDisplay();
 
-  drawHeader("SEARCHING");
+//   drawHeader("SEARCHING");
 
-  display.setCursor(0, 20);
+//   display.setCursor(0, 20);
 
-  display.print(
-    wikiQuery.substring(0, 20)
-  );
+//   display.print(
+//     wikiQuery.substring(0, 20)
+//   );
 
-  display.setCursor(0, 34);
+//   display.setCursor(0, 34);
 
-  display.print("Tavily...");
+//   display.print("Tavily...");
 
-  display.display();
+//   display.display();
 
 
-  wikiResult =
-    tavilySearch(wikiQuery);
+//   wikiResult =
+//     tavilySearch(wikiQuery);
 
 
-  display.clearDisplay();
+//   display.clearDisplay();
 
-  drawHeader("SEARCHING");
+//   drawHeader("SEARCHING");
 
-  display.setCursor(0, 20);
+//   display.setCursor(0, 20);
 
-  display.print("Wikipedia...");
+//   display.print("Wikipedia...");
 
-  display.display();
+//   display.display();
 
 
-  wikipediaSearch(
-    wikiQuery
-  );
+//   wikipediaSearch(
+//     wikiQuery
+//   );
 
 
-  wikiPage = 0;
-  wikiScroll = 0;
+//   wikiPage = 0;
+//   wikiScroll = 0;
 
-  wikiScreen = WIKI_RESULT;
-}
+//   wikiScreen = WIKI_RESULT;
+// }
 
-// ============================================================
-// WIKI RESULT
-// ============================================================
+// // ============================================================
+// // WIKI RESULT
+// // ============================================================
 
-void drawWikiResult() {
+// void drawWikiResult() {
 
-  display.clearDisplay();
+//   display.clearDisplay();
 
-  drawHeader("WIKIREADER");
+//   drawHeader("WIKIREADER");
 
 
-  // ==========================================================
-  // PAGE 1 — TAVILY
-  // ==========================================================
+//   // ==========================================================
+//   // PAGE 1 — TAVILY
+//   // ==========================================================
 
-  if (wikiPage == 0) {
+//   if (wikiPage == 0) {
 
-    display.setCursor(0, 12);
+//     display.setCursor(0, 12);
 
-    display.print("WEB ANSWER");
+//     display.print("WEB ANSWER");
 
 
-    int totalLines =
-      countWrappedLines(wikiResult);
+//     int totalLines =
+//       countWrappedLines(wikiResult);
 
-    int maxScroll =
-      max(
-        0,
-        totalLines - WIKI_VISIBLE_LINES
-      );
+//     int maxScroll =
+//       max(
+//         0,
+//         totalLines - WIKI_VISIBLE_LINES
+//       );
 
 
-    if (wikiScroll > maxScroll)
-      wikiScroll = maxScroll;
+//     if (wikiScroll > maxScroll)
+//       wikiScroll = maxScroll;
 
 
-    for (int i = 0; i < WIKI_VISIBLE_LINES; i++) {
+//     for (int i = 0; i < WIKI_VISIBLE_LINES; i++) {
 
-      int lineIndex =
-        wikiScroll + i;
+//       int lineIndex =
+//         wikiScroll + i;
 
-      if (lineIndex >= totalLines)
-        break;
+//       if (lineIndex >= totalLines)
+//         break;
 
-      String line =
-        getWrappedLine(
-          wikiResult,
-          lineIndex
-        );
+//       String line =
+//         getWrappedLine(
+//           wikiResult,
+//           lineIndex
+//         );
 
-      display.setCursor(
-        0,
-        22 + i * 8
-      );
+//       display.setCursor(
+//         0,
+//         22 + i * 8
+//       );
 
-      display.print(line);
-    }
+//       display.print(line);
+//     }
 
 
-    display.setCursor(0, 56);
+//     display.setCursor(0, 56);
 
-    display.print(
-      "Joy: scroll, page A: save"
-    );
-  }
+//     display.print(
+//       "Joy: scroll, page A: save"
+//     );
+//   }
 
 
-  // ==========================================================
-  // PAGE 2 — WIKIPEDIA
-  // ==========================================================
+//   // ==========================================================
+//   // PAGE 2 — WIKIPEDIA
+//   // ==========================================================
 
-  else {
+//   else {
 
-    if (wikiTitle.length() == 0) {
+//     if (wikiTitle.length() == 0) {
 
-      display.setCursor(0, 20);
+//       display.setCursor(0, 20);
 
-      display.print(
-        "Wikipedia match"
-      );
+//       display.print(
+//         "Wikipedia match"
+//       );
 
-      display.setCursor(0, 32);
+//       display.setCursor(0, 32);
 
-      display.print(
-        "not found."
-      );
+//       display.print(
+//         "not found."
+//       );
 
-      display.setCursor(0, 56);
+//       display.setCursor(0, 56);
 
-      display.print(
-        "L/R page  * back"
-      );
+//       display.print(
+//         "L/R page  * back"
+//       );
 
-    } else {
+//     } else {
 
-      display.setCursor(0, 12);
+//       display.setCursor(0, 12);
 
-      String title =
-        wikiTitle;
+//       String title =
+//         wikiTitle;
 
-      if (title.length() > 20)
-        title =
-          title.substring(0, 20);
+//       if (title.length() > 20)
+//         title =
+//           title.substring(0, 20);
 
-      display.print(title);
+//       display.print(title);
 
 
-      int totalLines =
-        countWrappedLines(
-          wikiSummary
-        );
+//       int totalLines =
+//         countWrappedLines(
+//           wikiSummary
+//         );
 
-      int maxScroll =
-        max(
-          0,
-          totalLines - WIKI_VISIBLE_LINES
-        );
+//       int maxScroll =
+//         max(
+//           0,
+//           totalLines - WIKI_VISIBLE_LINES
+//         );
 
 
-      if (wikiScroll > maxScroll)
-        wikiScroll = maxScroll;
+//       if (wikiScroll > maxScroll)
+//         wikiScroll = maxScroll;
 
 
-      for (int i = 0; i < WIKI_VISIBLE_LINES; i++) {
+//       for (int i = 0; i < WIKI_VISIBLE_LINES; i++) {
 
-        int lineIndex =
-          wikiScroll + i;
+//         int lineIndex =
+//           wikiScroll + i;
 
-        if (lineIndex >= totalLines)
-          break;
+//         if (lineIndex >= totalLines)
+//           break;
 
-        String line =
-          getWrappedLine(
-            wikiSummary,
-            lineIndex
-          );
+//         String line =
+//           getWrappedLine(
+//             wikiSummary,
+//             lineIndex
+//           );
 
-        display.setCursor(
-          0,
-          22 + i * 8
-        );
+//         display.setCursor(
+//           0,
+//           22 + i * 8
+//         );
 
-        display.print(line);
-      }
+//         display.print(line);
+//       }
 
 
-      display.setCursor(0, 56);
+//       display.setCursor(0, 56);
 
-      display.print(
-        "U/D scroll  L/R page"
-      );
-    }
-  }
+//       display.print(
+//         "U/D scroll  L/R page"
+//       );
+//     }
+//   }
 
 
-  // ==========================================================
-  // PAGE INDICATOR
-  // ==========================================================
+//   // ==========================================================
+//   // PAGE INDICATOR
+//   // ==========================================================
 
-  display.setCursor(
-    104,
-    0
-  );
+//   display.setCursor(
+//     104,
+//     0
+//   );
 
-  display.print("P");
+//   display.print("P");
 
-  display.print(
-    wikiPage + 1
-  );
+//   display.print(
+//     wikiPage + 1
+//   );
 
-  display.print("/");
+//   display.print("/");
 
-  display.print(
-    WIKI_PAGE_COUNT
-  );
+//   display.print(
+//     WIKI_PAGE_COUNT
+//   );
 
 
-  display.display();
-}
+//   display.display();
+// }
 
-void handleWikiResult() {
+// void handleWikiResult() {
 
-  drawWikiResult();
+//   drawWikiResult();
 
 
-  // ----------------------------------------------------------
-  // SCROLL
-  // ----------------------------------------------------------
+//   // ----------------------------------------------------------
+//   // SCROLL
+//   // ----------------------------------------------------------
 
-  int vy =
-    joyVertical();
+//   int vy =
+//     joyVertical();
 
-  if (vy != 0) {
+//   if (vy != 0) {
 
-    String text =
-      wikiPage == 0
-        ? wikiResult
-        : wikiSummary;
+//     String text =
+//       wikiPage == 0
+//         ? wikiResult
+//         : wikiSummary;
 
-    int totalLines =
-      countWrappedLines(text);
+//     int totalLines =
+//       countWrappedLines(text);
 
-    int maxScroll =
-      max(
-        0,
-        totalLines - WIKI_VISIBLE_LINES
-      );
+//     int maxScroll =
+//       max(
+//         0,
+//         totalLines - WIKI_VISIBLE_LINES
+//       );
 
-    wikiScroll =
-      changeScroll(
-        wikiScroll,
-        maxScroll,
-        vy
-      );
-  }
+//     wikiScroll =
+//       changeScroll(
+//         wikiScroll,
+//         maxScroll,
+//         vy
+//       );
+//   }
 
 
-  // ----------------------------------------------------------
-  // PAGE
-  // ----------------------------------------------------------
+//   // ----------------------------------------------------------
+//   // PAGE
+//   // ----------------------------------------------------------
 
-  int hx =
-    joyHorizontal();
+//   int hx =
+//     joyHorizontal();
 
-  if (hx != 0) {
+//   if (hx != 0) {
 
-    wikiPage =
-      changePage(
-        wikiPage,
-        WIKI_PAGE_COUNT,
-        hx
-      );
+//     wikiPage =
+//       changePage(
+//         wikiPage,
+//         WIKI_PAGE_COUNT,
+//         hx
+//       );
 
-    wikiScroll = 0;
-  }
+//     wikiScroll = 0;
+//   }
 
 
-  // ----------------------------------------------------------
-  // KEYPAD
-  // ----------------------------------------------------------
+//   // ----------------------------------------------------------
+//   // KEYPAD
+//   // ----------------------------------------------------------
 
-  char key =
-    getKey();
+//   char key =
+//     getKey();
 
 
-  // ----------------------------------------------------------
-  // SAVE
-  // ----------------------------------------------------------
+//   // ----------------------------------------------------------
+//   // SAVE
+//   // ----------------------------------------------------------
 
-  if (key == 'A') {
+//   if (key == 'A') {
 
-    if (saveWikiToLibrary()) {
+//     if (saveWikiToLibrary()) {
 
-      showMessage(
-        "SAVED",
-        "Added to library"
-      );
+//       showMessage(
+//         "SAVED",
+//         "Added to library"
+//       );
 
-    } else {
+//     } else {
 
-      showMessage(
-        "SAVE FAILED",
-        "Check SD card"
-      );
-    }
+//       showMessage(
+//         "SAVE FAILED",
+//         "Check SD card"
+//       );
+//     }
 
-    return;
-  }
+//     return;
+//   }
 
 
-  // ----------------------------------------------------------
-  // BACK
-  // ----------------------------------------------------------
+//   // ----------------------------------------------------------
+//   // BACK
+//   // ----------------------------------------------------------
 
-  if (key == '*') {
+//   if (key == '*') {
 
-    // IMPORTANT:
-    // Don't go home.
-    // Return to WikiReader's own menu.
+//     // IMPORTANT:
+//     // Don't go home.
+//     // Return to WikiReader's own menu.
 
-    wikiPage = 0;
-    wikiScroll = 0;
+//     wikiPage = 0;
+//     wikiScroll = 0;
 
-    wikiScreen = WIKI_MENU;
+//     wikiScreen = WIKI_MENU;
 
-    return;
-  }
-}
+//     return;
+//   }
+// }
 
-// ============================================================
-// WIKI TEXT WRAPPING
-// ============================================================
+// // ============================================================
+// // WIKI TEXT WRAPPING
+// // ============================================================
 
-int countWrappedLines(String text) {
+// int countWrappedLines(String text) {
 
-  if (text.length() == 0)
-    return 0;
+//   if (text.length() == 0)
+//     return 0;
 
 
-  int lines = 1;
-  int chars = 0;
+//   int lines = 1;
+//   int chars = 0;
 
 
-  for (int i = 0; i < text.length(); i++) {
+//   for (int i = 0; i < text.length(); i++) {
 
-    char c = text[i];
+//     char c = text[i];
 
 
-    if (c == '\n') {
+//     if (c == '\n') {
 
-      lines++;
-      chars = 0;
+//       lines++;
+//       chars = 0;
 
-      continue;
-    }
+//       continue;
+//     }
 
 
-    chars++;
+//     chars++;
 
-    if (chars >= WIKI_CHARS_PER_LINE) {
+//     if (chars >= WIKI_CHARS_PER_LINE) {
 
-      lines++;
-      chars = 0;
-    }
-  }
+//       lines++;
+//       chars = 0;
+//     }
+//   }
 
 
-  return lines;
-}
+//   return lines;
+// }
 
 
-String getWrappedLine(
-  String text,
-  int targetLine
-) {
+// String getWrappedLine(
+//   String text,
+//   int targetLine
+// ) {
 
-  int currentLine = 0;
-  String line = "";
+//   int currentLine = 0;
+//   String line = "";
 
 
-  for (int i = 0; i < text.length(); i++) {
+//   for (int i = 0; i < text.length(); i++) {
 
-    char c = text[i];
+//     char c = text[i];
 
 
-    if (c == '\n') {
+//     if (c == '\n') {
 
-      if (currentLine == targetLine)
-        return line;
+//       if (currentLine == targetLine)
+//         return line;
 
-      currentLine++;
-      line = "";
+//       currentLine++;
+//       line = "";
 
-      continue;
-    }
+//       continue;
+//     }
 
 
-    line += c;
+//     line += c;
 
 
-    if (line.length() >= WIKI_CHARS_PER_LINE) {
+//     if (line.length() >= WIKI_CHARS_PER_LINE) {
 
-      if (currentLine == targetLine)
-        return line;
+//       if (currentLine == targetLine)
+//         return line;
 
-      currentLine++;
+//       currentLine++;
 
-      line = "";
-    }
-  }
+//       line = "";
+//     }
+//   }
 
 
-  if (currentLine == targetLine)
-    return line;
+//   if (currentLine == targetLine)
+//     return line;
 
 
-  return "";
-}
+//   return "";
+// }
 
-// ============================================================
-// WIKI LIBRARY
-// ============================================================
+// // ============================================================
+// // WIKI LIBRARY
+// // ============================================================
 
-void scanWikiLibrary() {
+// void scanWikiLibrary() {
 
-  wikiLibraryCount = 0;
+//   wikiLibraryCount = 0;
 
-  if (!SD.exists("/wiki"))
-    SD.mkdir("/wiki");
+//   if (!SD.exists("/wiki"))
+//     SD.mkdir("/wiki");
 
 
-  File root =
-    SD.open("/wiki");
+//   File root =
+//     SD.open("/wiki");
 
 
-  if (!root || !root.isDirectory()) {
+//   if (!root || !root.isDirectory()) {
 
-    if (root)
-      root.close();
+//     if (root)
+//       root.close();
 
-    return;
-  }
+//     return;
+//   }
 
 
-  File entry =
-    root.openNextFile();
+//   File entry =
+//     root.openNextFile();
 
 
-  while (
-    entry &&
-    wikiLibraryCount < WIKI_LIBRARY_MAX
-  ) {
+//   while (
+//     entry &&
+//     wikiLibraryCount < WIKI_LIBRARY_MAX
+//   ) {
 
-    if (!entry.isDirectory()) {
+//     if (!entry.isDirectory()) {
 
-      String name =
-        entry.name();
+//       String name =
+//         entry.name();
 
-      int slash =
-        name.lastIndexOf('/');
+//       int slash =
+//         name.lastIndexOf('/');
 
-      if (slash >= 0)
-        name =
-          name.substring(
-            slash + 1
-          );
+//       if (slash >= 0)
+//         name =
+//           name.substring(
+//             slash + 1
+//           );
 
 
-      wikiLibraryNames[
-        wikiLibraryCount
-      ] = name;
+//       wikiLibraryNames[
+//         wikiLibraryCount
+//       ] = name;
 
 
-      String path = "/wiki/";
+//       String path = "/wiki/";
 
-      path += name;
+//       path += name;
 
 
-      wikiLibraryPaths[
-        wikiLibraryCount
-      ] = path;
+//       wikiLibraryPaths[
+//         wikiLibraryCount
+//       ] = path;
 
 
-      wikiLibraryCount++;
-    }
+//       wikiLibraryCount++;
+//     }
 
 
-    entry.close();
+//     entry.close();
 
-    entry =
-      root.openNextFile();
-  }
+//     entry =
+//       root.openNextFile();
+//   }
 
 
-  root.close();
-}
+//   root.close();
+// }
 
-void drawWikiLibrary() {
+// void drawWikiLibrary() {
 
-  display.clearDisplay();
+//   display.clearDisplay();
 
-  drawHeader("LIBRARY");
+//   drawHeader("LIBRARY");
 
 
-  if (wikiLibraryCount == 0) {
+//   if (wikiLibraryCount == 0) {
 
-    display.setCursor(0, 22);
+//     display.setCursor(0, 22);
 
-    display.print(
-      "Library empty"
-    );
+//     display.print(
+//       "Library empty"
+//     );
 
-    display.setCursor(0, 56);
+//     display.setCursor(0, 56);
 
-    display.print(
-      "* back"
-    );
+//     display.print(
+//       "* back"
+//     );
 
-    display.display();
+//     display.display();
 
-    return;
-  }
+//     return;
+//   }
 
 
-  int start =
-    (wikiLibraryIndex / 4) * 4;
+//   int start =
+//     (wikiLibraryIndex / 4) * 4;
 
 
-  for (int i = 0; i < 4; i++) {
+//   for (int i = 0; i < 4; i++) {
 
-    int index =
-      start + i;
+//     int index =
+//       start + i;
 
-    if (index >= wikiLibraryCount)
-      break;
+//     if (index >= wikiLibraryCount)
+//       break;
 
 
-    int y =
-      17 + i * 10;
+//     int y =
+//       17 + i * 10;
 
 
-    if (index == wikiLibraryIndex) {
+//     if (index == wikiLibraryIndex) {
 
-      display.fillRect(
-        0,
-        y - 1,
-        128,
-        9,
-        SSD1306_WHITE
-      );
+//       display.fillRect(
+//         0,
+//         y - 1,
+//         128,
+//         9,
+//         SSD1306_WHITE
+//       );
 
-      display.setTextColor(
-        SSD1306_BLACK
-      );
-    }
+//       display.setTextColor(
+//         SSD1306_BLACK
+//       );
+//     }
 
 
-    String name =
-      wikiLibraryNames[index];
+//     String name =
+//       wikiLibraryNames[index];
 
 
-    // Remove .txt
-    if (name.endsWith(".txt"))
-      name.remove(
-        name.length() - 4
-      );
+//     // Remove .txt
+//     if (name.endsWith(".txt"))
+//       name.remove(
+//         name.length() - 4
+//       );
 
 
-    if (name.length() > 18)
-      name =
-        name.substring(0, 18);
+//     if (name.length() > 18)
+//       name =
+//         name.substring(0, 18);
 
 
-    display.setCursor(
-      2,
-      y
-    );
+//     display.setCursor(
+//       2,
+//       y
+//     );
 
 
-    display.print(
-      index == wikiLibraryIndex
-        ? "> "
-        : "  "
-    );
+//     display.print(
+//       index == wikiLibraryIndex
+//         ? "> "
+//         : "  "
+//     );
 
-    display.print(
-      name
-    );
+//     display.print(
+//       name
+//     );
 
 
-    display.setTextColor(
-      SSD1306_WHITE
-    );
-  }
+//     display.setTextColor(
+//       SSD1306_WHITE
+//     );
+//   }
 
 
-  display.setCursor(
-    0,
-    56
-  );
+//   display.setCursor(
+//     0,
+//     56
+//   );
 
-  display.print(
-    "U/D select  D open"
-  );
+//   display.print(
+//     "U/D select  D open"
+//   );
 
 
-  display.display();
-}
+//   display.display();
+// }
 
 
-void handleWikiLibrary() {
+// void handleWikiLibrary() {
 
-  drawWikiLibrary();
+//   drawWikiLibrary();
 
 
-  int vy =
-    joyVertical();
+//   int vy =
+//     joyVertical();
 
 
-  if (
-    vy < 0 &&
-    wikiLibraryCount > 0
-  ) {
+//   if (
+//     vy < 0 &&
+//     wikiLibraryCount > 0
+//   ) {
 
-    wikiLibraryIndex--;
+//     wikiLibraryIndex--;
 
-    if (wikiLibraryIndex < 0)
-      wikiLibraryIndex =
-        wikiLibraryCount - 1;
-  }
+//     if (wikiLibraryIndex < 0)
+//       wikiLibraryIndex =
+//         wikiLibraryCount - 1;
+//   }
 
 
-  if (
-    vy > 0 &&
-    wikiLibraryCount > 0
-  ) {
+//   if (
+//     vy > 0 &&
+//     wikiLibraryCount > 0
+//   ) {
 
-    wikiLibraryIndex++;
+//     wikiLibraryIndex++;
 
-    if (
-      wikiLibraryIndex >=
-      wikiLibraryCount
-    ) {
+//     if (
+//       wikiLibraryIndex >=
+//       wikiLibraryCount
+//     ) {
 
-      wikiLibraryIndex = 0;
-    }
-  }
+//       wikiLibraryIndex = 0;
+//     }
+//   }
 
 
-  char key =
-    getKey();
+//   char key =
+//     getKey();
 
 
-  if (key == 'D') {
+//   if (key == 'D') {
 
-    if (wikiLibraryCount > 0) {
+//     if (wikiLibraryCount > 0) {
 
-      wikiOpenedLibraryPath =
-        wikiLibraryPaths[
-          wikiLibraryIndex
-        ];
+//       wikiOpenedLibraryPath =
+//         wikiLibraryPaths[
+//           wikiLibraryIndex
+//         ];
 
 
-      if (
-        loadWikiFromLibrary(
-          wikiOpenedLibraryPath
-        )
-      ) {
+//       if (
+//         loadWikiFromLibrary(
+//           wikiOpenedLibraryPath
+//         )
+//       ) {
 
-        wikiPage = 0;
-        wikiScroll = 0;
+//         wikiPage = 0;
+//         wikiScroll = 0;
 
-        wikiScreen =
-          WIKI_LIBRARY_VIEW;
+//         wikiScreen =
+//           WIKI_LIBRARY_VIEW;
 
-      } else {
+//       } else {
 
-        showMessage(
-          "READ ERROR",
-          "Cannot open file"
-        );
-      }
-    }
+//         showMessage(
+//           "READ ERROR",
+//           "Cannot open file"
+//         );
+//       }
+//     }
 
-    return;
-  }
+//     return;
+//   }
 
 
-  if (key == '*') {
+//   if (key == '*') {
 
-    wikiScreen =
-      WIKI_MENU;
+//     wikiScreen =
+//       WIKI_MENU;
 
-    return;
-  }
-}
+//     return;
+//   }
+// }
 
-// ============================================================
-// LIBRARY VIEWER
-// ============================================================
+// // ============================================================
+// // LIBRARY VIEWER
+// // ============================================================
 
-void drawWikiLibraryView() {
+// void drawWikiLibraryView() {
 
-  display.clearDisplay();
+//   display.clearDisplay();
 
-  drawHeader("SAVED RESEARCH");
+//   drawHeader("SAVED RESEARCH");
 
 
-  String text;
+//   String text;
 
-  if (wikiPage == 0) {
+//   if (wikiPage == 0) {
 
-    text =
-      wikiResult;
+//     text =
+//       wikiResult;
 
-  } else {
+//   } else {
 
-    text =
-      wikiSummary;
-  }
+//     text =
+//       wikiSummary;
+//   }
 
 
-  int totalLines =
-    countWrappedLines(text);
+//   int totalLines =
+//     countWrappedLines(text);
 
 
-  int maxScroll =
-    max(
-      0,
-      totalLines - WIKI_VISIBLE_LINES
-    );
+//   int maxScroll =
+//     max(
+//       0,
+//       totalLines - WIKI_VISIBLE_LINES
+//     );
 
 
-  if (wikiScroll > maxScroll)
-    wikiScroll = maxScroll;
+//   if (wikiScroll > maxScroll)
+//     wikiScroll = maxScroll;
 
 
-  for (int i = 0; i < WIKI_VISIBLE_LINES; i++) {
+//   for (int i = 0; i < WIKI_VISIBLE_LINES; i++) {
 
-    int lineIndex =
-      wikiScroll + i;
+//     int lineIndex =
+//       wikiScroll + i;
 
-    if (lineIndex >= totalLines)
-      break;
+//     if (lineIndex >= totalLines)
+//       break;
 
 
-    String line =
-      getWrappedLine(
-        text,
-        lineIndex
-      );
+//     String line =
+//       getWrappedLine(
+//         text,
+//         lineIndex
+//       );
 
 
-    display.setCursor(
-      0,
-      14 + i * 8
-    );
+//     display.setCursor(
+//       0,
+//       14 + i * 8
+//     );
 
-    display.print(line);
-  }
+//     display.print(line);
+//   }
 
 
-  display.setCursor(
-    0,
-    56
-  );
+//   display.setCursor(
+//     0,
+//     56
+//   );
 
-  display.print(
-    "U/D scroll L/R page"
-  );
+//   display.print(
+//     "U/D scroll L/R page"
+//   );
 
 
-  display.setCursor(
-    104,
-    0
-  );
+//   display.setCursor(
+//     104,
+//     0
+//   );
 
-  display.print("P");
+//   display.print("P");
 
-  display.print(
-    wikiPage + 1
-  );
+//   display.print(
+//     wikiPage + 1
+//   );
 
-  display.print("/2");
+//   display.print("/2");
 
 
-  display.display();
-}
+//   display.display();
+// }
 
 
-void handleWikiLibraryView() {
+// void handleWikiLibraryView() {
 
-  drawWikiLibraryView();
+//   drawWikiLibraryView();
 
 
-  int vy =
-    joyVertical();
+//   int vy =
+//     joyVertical();
 
 
-  if (vy != 0) {
+//   if (vy != 0) {
 
-    String text =
-      wikiPage == 0
-        ? wikiResult
-        : wikiSummary;
+//     String text =
+//       wikiPage == 0
+//         ? wikiResult
+//         : wikiSummary;
 
 
-    int totalLines =
-      countWrappedLines(text);
+//     int totalLines =
+//       countWrappedLines(text);
 
 
-    int maxScroll =
-      max(
-        0,
-        totalLines - WIKI_VISIBLE_LINES
-      );
+//     int maxScroll =
+//       max(
+//         0,
+//         totalLines - WIKI_VISIBLE_LINES
+//       );
 
 
-    wikiScroll =
-      changeScroll(
-        wikiScroll,
-        maxScroll,
-        vy
-      );
-  }
+//     wikiScroll =
+//       changeScroll(
+//         wikiScroll,
+//         maxScroll,
+//         vy
+//       );
+//   }
 
 
-  int hx =
-    joyHorizontal();
+//   int hx =
+//     joyHorizontal();
 
 
-  if (hx != 0) {
+//   if (hx != 0) {
 
-    wikiPage =
-      changePage(
-        wikiPage,
-        WIKI_PAGE_COUNT,
-        hx
-      );
+//     wikiPage =
+//       changePage(
+//         wikiPage,
+//         WIKI_PAGE_COUNT,
+//         hx
+//       );
 
-    wikiScroll = 0;
-  }
+//     wikiScroll = 0;
+//   }
 
 
-  char key =
-    getKey();
+//   char key =
+//     getKey();
 
 
-  if (key == '*') {
+//   if (key == '*') {
 
-    wikiPage = 0;
-    wikiScroll = 0;
+//     wikiPage = 0;
+//     wikiScroll = 0;
 
-    wikiScreen =
-      WIKI_LIBRARY;
+//     wikiScreen =
+//       WIKI_LIBRARY;
 
-    return;
-  }
-}
+//     return;
+//   }
+// }
 
-// ============================================================
-// SAVE WIKI RESULT
-// ============================================================
+// // ============================================================
+// // SAVE WIKI RESULT
+// // ============================================================
 
-String sanitizeFilename(String text) {
+// String sanitizeFilename(String text) {
 
-  String result = "";
+//   String result = "";
 
-  for (int i = 0; i < text.length(); i++) {
+//   for (int i = 0; i < text.length(); i++) {
 
-    char c = text[i];
+//     char c = text[i];
 
 
-    if (
-      (c >= 'a' && c <= 'z') ||
-      (c >= 'A' && c <= 'Z') ||
-      (c >= '0' && c <= '9') ||
-      c == '-' ||
-      c == '_'
-    ) {
+//     if (
+//       (c >= 'a' && c <= 'z') ||
+//       (c >= 'A' && c <= 'Z') ||
+//       (c >= '0' && c <= '9') ||
+//       c == '-' ||
+//       c == '_'
+//     ) {
 
-      result += c;
+//       result += c;
 
-    } else if (c == ' ') {
+//     } else if (c == ' ') {
 
-      result += '_';
-    }
-  }
+//       result += '_';
+//     }
+//   }
 
 
-  if (result.length() == 0)
-    result = "research";
+//   if (result.length() == 0)
+//     result = "research";
 
 
-  if (result.length() > 30)
-    result =
-      result.substring(0, 30);
+//   if (result.length() > 30)
+//     result =
+//       result.substring(0, 30);
 
 
-  return result;
-}
+//   return result;
+// }
 
 
-bool saveWikiToLibrary() {
+// bool saveWikiToLibrary() {
 
-  if (!SD.begin(SD_CS, sdSPI))
-    return false;
+//   if (!SD.begin(SD_CS, sdSPI))
+//     return false;
 
 
-  if (!SD.exists("/wiki"))
-    SD.mkdir("/wiki");
+//   if (!SD.exists("/wiki"))
+//     SD.mkdir("/wiki");
 
 
-  String base =
-    sanitizeFilename(
-      wikiQuery
-    );
+//   String base =
+//     sanitizeFilename(
+//       wikiQuery
+//     );
 
 
-  String path =
-    "/wiki/" +
-    base +
-    ".txt";
+//   String path =
+//     "/wiki/" +
+//     base +
+//     ".txt";
 
 
-  // Avoid overwriting an existing entry.
-  int number = 2;
+//   // Avoid overwriting an existing entry.
+//   int number = 2;
 
-  while (SD.exists(path)) {
+//   while (SD.exists(path)) {
 
-    path =
-      "/wiki/" +
-      base +
-      "_" +
-      String(number) +
-      ".txt";
+//     path =
+//       "/wiki/" +
+//       base +
+//       "_" +
+//       String(number) +
+//       ".txt";
 
-    number++;
+//     number++;
 
-    if (number > 99)
-      return false;
-  }
+//     if (number > 99)
+//       return false;
+//   }
 
 
-  File f =
-    SD.open(
-      path,
-      FILE_WRITE
-    );
+//   File f =
+//     SD.open(
+//       path,
+//       FILE_WRITE
+//     );
 
 
-  if (!f)
-    return false;
+//   if (!f)
+//     return false;
 
 
-  f.println(
-    "QUERY"
-  );
+//   f.println(
+//     "QUERY"
+//   );
 
-  f.println(
-    wikiQuery
-  );
+//   f.println(
+//     wikiQuery
+//   );
 
-  f.println();
+//   f.println();
 
 
-  f.println(
-    "TAVILY"
-  );
+//   f.println(
+//     "TAVILY"
+//   );
 
-  f.println(
-    wikiResult
-  );
+//   f.println(
+//     wikiResult
+//   );
 
-  f.println();
+//   f.println();
 
 
-  f.println(
-    "WIKIPEDIA"
-  );
+//   f.println(
+//     "WIKIPEDIA"
+//   );
 
-  f.println(
-    wikiTitle
-  );
+//   f.println(
+//     wikiTitle
+//   );
 
-  f.println();
+//   f.println();
 
 
-  f.println(
-    wikiSummary
-  );
+//   f.println(
+//     wikiSummary
+//   );
 
-  f.println();
+//   f.println();
 
 
-  f.println(
-    "WIKIPEDIA_URL"
-  );
+//   f.println(
+//     "WIKIPEDIA_URL"
+//   );
 
-  f.println(
-    wikiURL
-  );
+//   f.println(
+//     wikiURL
+//   );
 
 
-  f.close();
+//   f.close();
 
 
-  return true;
-}
+//   return true;
+// }
 
-// ============================================================
-// LOAD WIKI LIBRARY FILE
-// ============================================================
+// // ============================================================
+// // LOAD WIKI LIBRARY FILE
+// // ============================================================
 
-bool loadWikiFromLibrary(String path) {
+// bool loadWikiFromLibrary(String path) {
 
-  File f =
-    SD.open(path);
+//   File f =
+//     SD.open(path);
 
 
-  if (!f)
-    return false;
+//   if (!f)
+//     return false;
 
 
-  wikiQuery = "";
-  wikiResult = "";
-  wikiTitle = "";
-  wikiSummary = "";
-  wikiURL = "";
+//   wikiQuery = "";
+//   wikiResult = "";
+//   wikiTitle = "";
+//   wikiSummary = "";
+//   wikiURL = "";
 
 
-  String section = "";
+//   String section = "";
 
 
-  while (f.available()) {
+//   while (f.available()) {
 
-    String line =
-      f.readStringUntil('\n');
+//     String line =
+//       f.readStringUntil('\n');
 
-    line.trim();
+//     line.trim();
 
 
-    if (line == "QUERY") {
+//     if (line == "QUERY") {
 
-      section = "QUERY";
-      continue;
-    }
+//       section = "QUERY";
+//       continue;
+//     }
 
 
-    if (line == "TAVILY") {
+//     if (line == "TAVILY") {
 
-      section = "TAVILY";
-      continue;
-    }
+//       section = "TAVILY";
+//       continue;
+//     }
 
 
-    if (line == "WIKIPEDIA") {
+//     if (line == "WIKIPEDIA") {
 
-      section = "WIKIPEDIA";
-      continue;
-    }
+//       section = "WIKIPEDIA";
+//       continue;
+//     }
 
 
-    if (line == "WIKIPEDIA_URL") {
+//     if (line == "WIKIPEDIA_URL") {
 
-      section = "URL";
-      continue;
-    }
+//       section = "URL";
+//       continue;
+//     }
 
 
-    if (line.length() == 0)
-      continue;
+//     if (line.length() == 0)
+//       continue;
 
 
-    if (section == "QUERY") {
+//     if (section == "QUERY") {
 
-      if (wikiQuery.length() == 0)
-        wikiQuery = line;
+//       if (wikiQuery.length() == 0)
+//         wikiQuery = line;
 
-    } else if (section == "TAVILY") {
+//     } else if (section == "TAVILY") {
 
-      if (wikiResult.length() > 0)
-        wikiResult += "\n";
+//       if (wikiResult.length() > 0)
+//         wikiResult += "\n";
 
-      wikiResult += line;
+//       wikiResult += line;
 
-    } else if (section == "WIKIPEDIA") {
+//     } else if (section == "WIKIPEDIA") {
 
-      if (wikiTitle.length() == 0) {
+//       if (wikiTitle.length() == 0) {
 
-        wikiTitle = line;
+//         wikiTitle = line;
 
-      } else {
+//       } else {
 
-        if (wikiSummary.length() > 0)
-          wikiSummary += "\n";
+//         if (wikiSummary.length() > 0)
+//           wikiSummary += "\n";
 
-        wikiSummary += line;
-      }
+//         wikiSummary += line;
+//       }
 
-    } else if (section == "URL") {
+//     } else if (section == "URL") {
 
-      wikiURL = line;
-    }
-  }
+//       wikiURL = line;
+//     }
+//   }
 
 
-  f.close();
+//   f.close();
 
 
-  return (
-    wikiQuery.length() > 0
-  );
-}
+//   return (
+//     wikiQuery.length() > 0
+//   );
+// }
 
-// ============================================================
-// RESET WIKIREADER
-// ============================================================
+// // ============================================================
+// // RESET WIKIREADER
+// // ============================================================
 
-void resetWikiReader() {
+// void resetWikiReader() {
 
-  wikiScreen = WIKI_MENU;
+//   wikiScreen = WIKI_MENU;
 
-  wikiQuery = "";
-  wikiResult = "";
+//   wikiQuery = "";
+//   wikiResult = "";
 
-  wikiTitle = "";
-  wikiSummary = "";
-  wikiURL = "";
+//   wikiTitle = "";
+//   wikiSummary = "";
+//   wikiURL = "";
 
-  wikiCapsOn = false;
+//   wikiCapsOn = false;
 
-  wikiPage = 0;
-  wikiScroll = 0;
+//   wikiPage = 0;
+//   wikiScroll = 0;
 
-  wikiOpenedLibraryPath = "";
+//   wikiOpenedLibraryPath = "";
 
-  wikiLibraryIndex = 0;
-}
+//   wikiLibraryIndex = 0;
+// }
 
-// ============================================================
-// CENTRAL WIKIREADER
-// ============================================================
+// // ============================================================
+// // CENTRAL WIKIREADER
+// // ============================================================
 
-void handleWikiReader() {
+// void handleWikiReader() {
 
-  switch (wikiScreen) {
+//   switch (wikiScreen) {
 
-    case WIKI_MENU:
-      handleWikiMenu();
-      break;
+//     case WIKI_MENU:
+//       handleWikiMenu();
+//       break;
 
-    case WIKI_SEARCH:
-      handleWikiSearch();
-      break;
+//     case WIKI_SEARCH:
+//       handleWikiSearch();
+//       break;
 
-    case WIKI_RESULT:
-      handleWikiResult();
-      break;
+//     case WIKI_RESULT:
+//       handleWikiResult();
+//       break;
 
-    case WIKI_LIBRARY:
-      handleWikiLibrary();
-      break;
+//     case WIKI_LIBRARY:
+//       handleWikiLibrary();
+//       break;
 
-    case WIKI_LIBRARY_VIEW:
-      handleWikiLibraryView();
-      break;
-  }
-}
+//     case WIKI_LIBRARY_VIEW:
+//       handleWikiLibraryView();
+//       break;
+//   }
+// }

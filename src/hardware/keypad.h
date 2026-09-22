@@ -3,5 +3,5 @@
 #include <Keypad.h>
 #include "buttons.h"
 
-Keypad keypad;
+extern Keypad keypad;
 char getKey();

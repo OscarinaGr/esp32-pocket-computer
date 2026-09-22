@@ -8,8 +8,6 @@
 #include "../core/app_state.h"
 #include "../core/navigation.h"
 
-#include <Arduino.h>
-
 
 // ============================================================
 // FILE BROWSER STATE

@@ -76,16 +76,6 @@ int t9ScrollOffset = 0;
 
 namespace {
   
-  int getT9MaxScroll(const String &text) {
-
-    int textWidth = getTextPixelWidth(text);
-
-    return max(
-      0,
-      textWidth - T9_TEXT_WIDTH
-    );
-  }
-
   int getTextPixelWidth(const String& text) {
     int16_t x1, y1;
     uint16_t w, h;
@@ -101,6 +91,16 @@ namespace {
     );
 
     return w;
+  }
+  
+  int getT9MaxScroll(const String &text) {
+
+    int textWidth = getTextPixelWidth(text);
+
+    return max(
+      0,
+      textWidth - T9_TEXT_WIDTH
+    );
   }
 }
 

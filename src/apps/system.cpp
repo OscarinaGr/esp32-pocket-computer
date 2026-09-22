@@ -9,6 +9,81 @@
 
 #include "../core/navigation.h"
 
+
+
+// ============================================================
+// I2C SCANNER
+// ============================================================
+
+void scanI2C() {
+
+  display.clearDisplay();
+
+  drawHeader("I2C SCAN");
+
+  int found = 0;
+
+  for (
+    byte address = 1;
+    address < 127;
+    address++
+  ) {
+
+    Wire.beginTransmission(
+      address
+    );
+
+    byte error =
+      Wire.endTransmission();
+
+
+    if (error == 0) {
+
+      display.setCursor(
+        0,
+        18 + found * 9
+      );
+
+      display.print(
+        "Found 0x"
+      );
+
+      if (address < 16)
+        display.print("0");
+
+      display.print(
+        address,
+        HEX
+      );
+
+      found++;
+
+      if (found >= 5)
+        break;
+    }
+  }
+
+
+  if (found == 0) {
+
+    display.setCursor(
+      0,
+      25
+    );
+
+    display.println(
+      "Nothing found"
+    );
+  }
+
+
+  display.display();
+
+  delay(1500);
+}
+
+
+
 // ============================================================
 // SYSTEM INFORMATION
 // ============================================================
@@ -363,79 +438,3 @@ void handleDiagnostics() {
       page = 0;
   }
 }
-
-
-
-
-
-// ============================================================
-// I2C SCANNER
-// ============================================================
-
-void scanI2C() {
-
-  display.clearDisplay();
-
-  drawHeader("I2C SCAN");
-
-  int found = 0;
-
-  for (
-    byte address = 1;
-    address < 127;
-    address++
-  ) {
-
-    Wire.beginTransmission(
-      address
-    );
-
-    byte error =
-      Wire.endTransmission();
-
-
-    if (error == 0) {
-
-      display.setCursor(
-        0,
-        18 + found * 9
-      );
-
-      display.print(
-        "Found 0x"
-      );
-
-      if (address < 16)
-        display.print("0");
-
-      display.print(
-        address,
-        HEX
-      );
-
-      found++;
-
-      if (found >= 5)
-        break;
-    }
-  }
-
-
-  if (found == 0) {
-
-    display.setCursor(
-      0,
-      25
-    );
-
-    display.println(
-      "Nothing found"
-    );
-  }
-
-
-  display.display();
-
-  delay(1500);
-}
-

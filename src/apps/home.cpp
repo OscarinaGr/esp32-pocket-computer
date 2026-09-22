@@ -4,8 +4,8 @@
 #include "core/app_state.h"
 #include "hardware/display.h"
 #include "hardware/rtc.h"
-// #include "hardware/joystick.h"
-// #include "hardware/keypad.h"
+#include "hardware/joystick.h"
+#include "hardware/keypad.h"
 
 // ============================================================
 // HOME MENU (paged)
@@ -18,9 +18,7 @@ namespace {
         "Files",
         "WiFi",
         "Calculator",
-        "Snake",
-        "Pong",
-        "Flappy",
+        "Games",
         "System",
         "Diagnostics"
     };
@@ -243,7 +241,7 @@ void handleHome() {
           break;
 
         case 2:
-          currentApp = APP_FILES;
+          currentApp = APP_FILE_BROWSER;
           break;
 
         case 3:
@@ -255,25 +253,14 @@ void handleHome() {
           break;
 
         case 5:
-          resetSnake();
-          currentApp = APP_SNAKE;
+          currentApp = APP_GAMES;
           break;
 
         case 6:
-          resetPong();
-          currentApp = APP_PONG;
-          break;
-
-        case 7:
-          resetFlappy();
-          currentApp = APP_FLAPPY;
-          break;
-
-        case 8:
           currentApp = APP_SYSTEM;
           break;
 
-        case 9:
+        case 7:
           currentApp = APP_DIAGNOSTICS;
           break;
       }
