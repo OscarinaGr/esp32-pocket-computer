@@ -31,3 +31,8 @@ bool buttonPressed(int pin) {
 
   return false;
 }
+
+void initButtons() {
+  pinMode(BUTTON_1, INPUT_PULLUP);
+  pinMode(BUTTON_2, INPUT_PULLUP);
+}

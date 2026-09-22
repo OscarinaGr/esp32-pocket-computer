@@ -1,4 +1,4 @@
 #pragma once
 
-void handleFiles();
+void handleFileBrowser();
 void scanFiles(String path);

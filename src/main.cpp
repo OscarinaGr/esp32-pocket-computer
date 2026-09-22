@@ -1,32 +1,28 @@
 #include <Arduino.h>
-#include <Wire.h>
-#include <WiFi.h>
-#include <Keypad.h>
-#include <Adafruit_GFX.h>
-#include <Adafruit_SSD1306.h>
-#include <SPI.h>
-#include <SD.h>
 
+#include "config.h"
 #include "core/app_state.h"
 #include "hardware/hardware.h"
-#include "config.h"
 
+#include "services/wifi.h"
 
-// ============================================================
-// GENERAL UI
-// ============================================================
+// App headers
+#include "apps/home.h"
+#include "apps/calendar.h"
+#include "apps/notes.h"
+#include "apps/wifi.h"
+#include "apps/system.h"
+#include "apps/calculator.h"
+#include "apps/games/games.h"
+#include "apps/wiki_reader.h"
+#include "apps/clock.h"
 
-unsigned long lastScreenUpdate = 0;
-
-
-// ============================================================
-// SETUP
-// ============================================================
+#include "modules/file_browser.h"
+#include "modules/file_viewer.h"
 
 void setup() {
 
   Serial.begin(115200);
-
   delay(500);
 
   Serial.println();
@@ -36,63 +32,14 @@ void setup() {
   Serial.println("==============================");
 
   initHardware();
-
-
-  // ----------------------------------------------------------
-  // BUTTONS
-  // ----------------------------------------------------------
-
-  pinMode(BUTTON_1, INPUT_PULLUP);
-  pinMode(BUTTON_2, INPUT_PULLUP);
-
-
-  // ----------------------------------------------------------
-  // JOYSTICK
-  // ----------------------------------------------------------
-
-  analogReadResolution(12);
-
-
-  // ----------------------------------------------------------
-  // I2C
-  // ----------------------------------------------------------
-
-  
-
-
-
-
-
-
-
-  // ----------------------------------------------------------
-  // WIFI
-  // ----------------------------------------------------------
-
-  WiFi.mode(WIFI_STA);
-
-  WiFi.disconnect(true);
-
-  delay(100);
-
-
-  // ----------------------------------------------------------
-  // DONE
-  // ----------------------------------------------------------
+  initWiFi();
 
   currentApp = APP_HOME;
-
-  menuIndex = 0;
-  homePageIndex = 0;
 
   display.clearDisplay();
   display.display();
 }
 
-
-// ============================================================
-// LOOP
-// ============================================================
 
 void loop() {
 
@@ -111,7 +58,7 @@ void loop() {
       break;
 
     case APP_FILES:
-      handleFiles();
+      handleFileBrowser();
       break;
 
     case APP_FILE_VIEWER:

@@ -44,7 +44,7 @@ void scanFiles(String path) {
 // FILE BROWSER
 // ============================================================
 
-void handleFiles() {
+void handleFileBrowser() {
 
     static bool loaded = false;
 

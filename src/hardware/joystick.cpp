@@ -123,3 +123,7 @@ int getJoystickX() {
 int getJoystickY() {
     return analogRead(JOY_Y_PIN);
 }
+
+void initJoystick() {
+  analogReadResolution(12);
+}
