@@ -3,6 +3,9 @@
 #include "../hardware/display.h"
 #include "../config.h"
 
+
+String textBuffer = "";
+
 namespace {
 
 const char* t9Map[10] = {
@@ -31,6 +34,45 @@ constexpr int T9_TEXT_WIDTH = SCREEN_WIDTH - T9_TEXT_X;
 int t9ScrollOffset = 0;
 
 }
+
+
+// // ============================================================
+// // T9 / NOKIA MULTI-TAP INPUT
+// // ============================================================
+
+// // Each key cycles through its letters, then its own digit,
+// // then wraps. '0' cycles space then 0. '1' cycles punctuation.
+// const char* t9Map[10] = {
+
+//   " 0",         // 0
+//   "qwe1",    // 1
+//   "rty2",       // 2
+//   "uiop3",       // 3
+//   "asd4",       // 4
+//   "fgh5",       // 5
+//   "jkl;\":'6",       // 6
+//   "zxc7",      // 7
+//   "vbn8",       // 8
+//   "m,.?<>/9"       // 9
+
+// };
+
+// char lastT9Key = 0;
+
+// int t9Index = 0;
+
+// unsigned long lastT9Time = 0;
+
+// const unsigned long T9_TIMEOUT = 900;
+
+// const int T9_TEXT_X = 2;
+// const int T9_TEXT_Y = 22;
+
+// // From x=2 to the right edge of the 128px display.
+// const int T9_TEXT_WIDTH = SCREEN_WIDTH - T9_TEXT_X;
+
+
+// int t9ScrollOffset = 0;
 
 namespace {
   
@@ -143,8 +185,8 @@ void t9Process(
 // ============================================================
 
 void drawT9Input(
-  String title,
-  String text,
+  const String &title,
+  const String &text,
   bool capsOn
 ) {
 
@@ -228,10 +270,12 @@ void drawT9Input(
 
 
 void resetT9() {
-    lastT9Key = 0;
-    t9Index = 0;
-    lastT9Time = 0;
-    t9ScrollOffset = 0;
+  textBuffer = "";
+
+  lastT9Key = 0;
+  t9Index = 0;
+  lastT9Time = 0;
+  t9ScrollOffset = 0;
 }
 
 

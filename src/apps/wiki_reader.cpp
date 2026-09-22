@@ -5,7 +5,11 @@
 
 #include "../hardware/display.h"
 #include "../hardware/joystick.h"
+#include "../hardware/keypad.h"
+
 #include "../core/navigation.h"
+
+#include "../input/t9.h"
 
 // ============================================================
 // WIKIREADER
@@ -337,10 +341,7 @@ void drawWikiMenu() {
       wikiQuery = "";
       wikiCapsOn = false;
 
-      t9ScrollOffset = 0;
-      lastT9Key = 0;
-      t9Index = 0;
-      lastT9Time = 0;
+      resetT9();
 
       wikiScreen = WIKI_SEARCH;
 

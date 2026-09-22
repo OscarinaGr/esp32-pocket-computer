@@ -32,10 +32,6 @@ unsigned long lastT9ScrollTime = 0;
 unsigned long lastJoyYTime = 0;
 unsigned long lastJoyXTime = 0;
 
-struct JoyDir {
-  bool up, down, left, right;
-};
-
 
 
 

@@ -1,6 +1,14 @@
 #include "notes.h"
 
+#include "../hardware/sd_card.h"
 #include "../hardware/display.h"
+#include "../hardware/keypad.h"
+#include "../hardware/buttons.h"
+
+#include "../input/t9.h"
+
+#include "../core/navigation.h"
+#include "../core/app_state.h"
 
 
 // ============================================================
@@ -9,155 +17,245 @@
 
 void handleNotes() {
 
-  static bool editing = false;
+    static bool editing = false;
 
-  static String noteText = "";
-  static bool capsOn = false;
-
-  if (!editing) {
-
-    display.clearDisplay();
-
-    drawHeader("NOTES");
-
-    display.setCursor(2, 18);
-    display.println("1 = new note");
-
-    display.setCursor(2, 30);
-    display.println("A = view note");
-
-    display.setCursor(2, 42);
-    display.println("2 = back");
-
-    display.display();
+    static String noteText = "";
+    static bool capsOn = false;
 
 
-    char key = getKey();
+    // ========================================================
+    // NOTES MENU
+    // ========================================================
 
-    if (key == 'D') {
+    if (!editing) {
 
-      editing = true;
+        display.clearDisplay();
 
-      noteText = "";
-      capsOn = false;
+        drawHeader(
+            "NOTES"
+        );
 
-      textBuffer = "";
-      t9ScrollOffset = 0;
-      lastT9Key = 0;
-      t9Index = 0;
-      lastT9Time = 0;
+
+        display.setCursor(
+            2,
+            18
+        );
+
+        display.println(
+            "1 = new note"
+        );
+
+
+        display.setCursor(
+            2,
+            30
+        );
+
+        display.println(
+            "A = view note"
+        );
+
+
+        display.setCursor(
+            2,
+            42
+        );
+
+        display.println(
+            "2 = back"
+        );
+
+
+        display.display();
+
+
+        char key =
+            getKey();
+
+
+        // ----------------------------------------------------
+        // NEW NOTE
+        // ----------------------------------------------------
+
+        if (key == 'D') {
+
+            editing = true;
+
+            noteText = "";
+            capsOn = false;
+
+            textBuffer = "";
+
+            resetT9();
+
+            return;
+        }
+
+
+        // ----------------------------------------------------
+        // VIEW NOTES
+        // ----------------------------------------------------
+
+        if (key == 'A') {
+
+            if (
+                sdFileExists(
+                    "/notes.txt"
+                )
+            ) {
+
+                openedFile =
+                    "/notes.txt";
+
+                currentApp =
+                    APP_FILE_VIEWER;
+            }
+
+            return;
+        }
+
+
+        // ----------------------------------------------------
+        // BACK
+        // ----------------------------------------------------
+
+        if (key == '*') {
+
+            returnHome();
+
+            return;
+        }
+
+
+        return;
     }
 
-    if (key == 'A') {
 
-      if (SD.exists("/notes.txt")) {
+    // ========================================================
+    // NOTE EDITOR
+    // ========================================================
 
-        openedFile = "/notes.txt";
+    drawT9Input(
+        "NEW NOTE",
+        noteText,
+        capsOn
+    );
 
-        currentApp = APP_FILE_VIEWER;
-      }
 
+    char key =
+        keypad.getKey();
+
+
+    if (!key) {
+
+        if (
+            buttonPressed(
+                BUTTON_1
+            )
+        )
+            key = 'D';
+
+        else if (
+            buttonPressed(
+                BUTTON_2
+            )
+        )
+            key = '*';
     }
+
+
+    // --------------------------------------------------------
+    // CANCEL
+    // --------------------------------------------------------
 
     if (key == '*') {
 
-      returnHome();
+        editing = false;
+
+        return;
     }
 
-    return;
-  }
+
+    // --------------------------------------------------------
+    // SAVE
+    // --------------------------------------------------------
+
+    if (key == 'D') {
+
+        if (
+            sdAppendLine(
+                "/notes.txt",
+                noteText
+            )
+        ) {
+
+            showMessage(
+                "NOTE SAVED",
+                "",
+                1000
+            );
+
+        } else {
+
+            showMessage(
+                "SD WRITE ERROR",
+                "",
+                1000
+            );
+        }
 
 
-  // ----------------------------------------------------------
-  // EDITING (Nokia-style T9)
-  // ----------------------------------------------------------
+        editing = false;
 
-  drawT9Input(
-    "NEW NOTE",
-    noteText,
-    capsOn
-  );
-
-
-  char key = keypad.getKey();
-
-  if (!key) {
-
-    if (buttonPressed(BUTTON_1)) key = 'D';
-    else if (buttonPressed(BUTTON_2)) key = '*';
-  }
-
-
-  if (key == '*') {
-
-    editing = false;
-
-    return;
-  }
-
-
-  if (key == 'D') {
-
-    File f =
-      SD.open(
-        "/notes.txt",
-        FILE_APPEND
-      );
-
-    if (f) {
-
-      f.println(
-        noteText
-      );
-
-      f.close();
-
-      showMessage(
-        "NOTE SAVED",
-        ""
-      );
-
-    } else {
-
-      showMessage(
-        "SD WRITE ERROR",
-        ""
-      );
+        return;
     }
 
-    editing = false;
 
-    return;
-  }
+    // --------------------------------------------------------
+    // CAPS
+    // --------------------------------------------------------
 
+    if (key == '#') {
 
-  if (key == '#') {
+        capsOn =
+            !capsOn;
 
-    capsOn = !capsOn;
-
-    return;
-  }
-
-
-  if (key == 'C') {
-
-    if (noteText.length() > 0) {
-      noteText.remove(noteText.length() - 1);
+        return;
     }
 
-    return;
-  }
+
+    // --------------------------------------------------------
+    // BACKSPACE
+    // --------------------------------------------------------
+
+    if (key == 'C') {
+
+        if (
+            noteText.length() > 0
+        ) {
+
+            noteText.remove(
+                noteText.length() - 1
+            );
+        }
+
+        return;
+    }
 
 
-  if (
-    key >= '0' &&
-    key <= '9'
-  ) {
+    // --------------------------------------------------------
+    // T9 INPUT
+    // --------------------------------------------------------
 
-    t9Process(
-      key,
-      noteText,
-      capsOn
-    );
-  }
+    if (
+        key >= '0' &&
+        key <= '9'
+    ) {
+
+        t9Process(
+            key,
+            noteText,
+            capsOn
+        );
+    }
 }

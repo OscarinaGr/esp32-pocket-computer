@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Arduino.h>
+
 enum AppState {
 
   APP_HOME,
@@ -25,3 +27,4 @@ enum AppState {
 };
 
 extern AppState currentApp;
+extern String openedFile;

@@ -2,6 +2,8 @@
 
 #include <Arduino.h>
 
+extern String textBuffer;
+
 void t9Process(char key, String &target, bool capsOn);
 
 void drawT9Input(
@@ -9,5 +11,7 @@ void drawT9Input(
     const String &text,
     bool capsOn
 );
+
+
 
 void resetT9();

@@ -107,3 +107,122 @@ uint8_t getSDCardType() {
 uint64_t getSDCardSize() {
   return SD.cardSize();
 }
+
+
+// ============================================================
+// FILE EXISTS
+// ============================================================
+
+bool sdFileExists(const char* path) {
+    return SD.exists(path);
+}
+
+
+// ============================================================
+// READ TEXT FILE
+// ============================================================
+
+bool sdReadText(const char* path, String& output) {
+
+    File file = SD.open(path);
+
+    if (!file)
+        return false;
+
+    output = file.readString();
+
+    file.close();
+
+    return true;
+}
+
+
+// ============================================================
+// APPEND LINE
+// ============================================================
+
+bool sdAppendLine(const char* path, const String& text) {
+
+    File file = SD.open(path, FILE_APPEND);
+
+    if (!file)
+        return false;
+
+    file.println(text);
+
+    file.close();
+
+    return true;
+}
+
+// ============================================================
+// LIST DIRECTORY
+// ============================================================
+
+bool sdListDirectory(
+    const char* path,
+    String* names,
+    bool* isDirectory,
+    int maxEntries,
+    int& count
+) {
+
+    count = 0;
+
+    File root = SD.open(path);
+
+    if (!root)
+        return false;
+
+    if (!root.isDirectory()) {
+
+        root.close();
+
+        return false;
+    }
+
+
+    File entry =
+        root.openNextFile();
+
+
+    while (
+        entry &&
+        count < maxEntries
+    ) {
+
+        String name =
+            entry.name();
+
+
+        // Remove path prefix.
+        int slash =
+            name.lastIndexOf('/');
+
+        if (slash >= 0)
+            name =
+                name.substring(
+                    slash + 1
+                );
+
+
+        names[count] =
+            name;
+
+        isDirectory[count] =
+            entry.isDirectory();
+
+        count++;
+
+
+        entry.close();
+
+        entry =
+            root.openNextFile();
+    }
+
+
+    root.close();
+
+    return true;
+}

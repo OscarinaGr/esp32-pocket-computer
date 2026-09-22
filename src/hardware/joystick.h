@@ -1,6 +1,9 @@
 #pragma once
 
-struct JoyDir;
+
+struct JoyDir {
+  bool up, down, left, right;
+};
 
 int getJoystickX();
 int getJoystickY();

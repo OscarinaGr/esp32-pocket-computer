@@ -3,6 +3,9 @@
 #include "../hardware/display.h"
 #include "../hardware/rtc.h"
 #include "../hardware/buttons.h"
+#include "../hardware/keypad.h"
+
+#include "../core/navigation.h"
 
 // ============================================================
 // CLOCK SETTINGS
@@ -180,7 +183,8 @@ void handleClockSettings() {
 
       showMessage(
         "CLOCK UPDATED",
-        ""
+        "",
+        1000
       );
     }
 
