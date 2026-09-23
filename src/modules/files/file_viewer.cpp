@@ -1,11 +1,11 @@
 #include "file_viewer.h"
 
-#include "../hardware/display.h"
-#include "../hardware/sd_card.h"
-#include "../hardware/keypad.h"
+#include "../../hardware/display.h"
+#include "../../hardware/sd_card.h"
+#include "../../hardware/keypad.h"
 
-#include "../core/app_state.h"
-#include "../core/navigation.h"
+#include "../../core/app_state.h"
+#include "../../core/navigation.h"
 
 
 // ============================================================

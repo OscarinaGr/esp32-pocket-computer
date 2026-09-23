@@ -17,8 +17,8 @@
 #include "apps/wiki/wiki_reader.h"
 #include "apps/clock.h"
 
-#include "modules/file_browser.h"
-#include "modules/file_viewer.h"
+#include "modules/files/file_browser.h"
+#include "modules/files/file_viewer.h"
 
 void setup() {
 
