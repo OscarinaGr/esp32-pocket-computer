@@ -1,39 +1,41 @@
-# ESP32 Pocket Computer
+# ESP32 Pocket Computer v0.1.0 — Initial Release
 
-A small, self-contained pocket computer built around an ESP32.
+The first usable release of the ESP32 Pocket Computer.
 
-The goal is to make something that is actually useful to carry around — not just another ESP32 demo sitting on a breadboard.
+This release establishes the core hardware, software architecture, navigation system, and first set of applications that make the project function as an actual pocket computer rather than just a collection of prototypes.
 
-## Current Version
+## What's Included
 
-**v0.1.0 — First Functional Prototype**
+### Core System
 
-The current milestone focuses on getting the core hardware, navigation system, storage, and first set of applications working together.
-
-## What It Can Do
-
-### System
-
-* OLED interface
+* ESP32-based pocket computer system
+* OLED display interface
+* Joystick navigation
 * Keypad input
-* Analog joystick input
+* Button controls
 * DS3231 real-time clock
-* microSD storage
-* Wi-Fi
-* Centralized application navigation
-* Hardware diagnostics
+* MicroSD card storage
+* Shared application state and navigation system
+* Modular project structure for hardware, core systems, apps, and services
 
 ### Built-in Apps
 
-| App        | Purpose                                       |
-| ---------- | --------------------------------------------- |
-| Calendar   | Clock, date, and calendar functionality       |
-| Notes      | Write and store notes on the SD card          |
-| Files      | Browse and view files on the SD card          |
-| Wi-Fi      | Scan for nearby networks                      |
-| Calculator | Basic calculations                            |
-| WikiReader | Search and save information for later reading |
-| Games      | Launcher for built-in games                   |
+* Calendar
+* Notes
+* Files
+* Wi-Fi Scanner
+* Calculator
+* System Diagnostics
+* WikiReader
+
+### WikiReader
+
+* Web search
+* Search result viewing
+* Saved research library
+* MicroSD-based wiki storage
+* T9 text input
+* Scrollable reading interface
 
 ### Games
 
@@ -41,82 +43,33 @@ The current milestone focuses on getting the core hardware, navigation system, s
 * Pong
 * Flappy
 
-The games are mainly here because a pocket computer should be able to do something fun too.
+The games are included as built-in applications and also serve as a foundation for expanding the device's game system later.
 
-## Hardware
+### Storage
 
-The current prototype is based around:
+The microSD card is used for persistent data such as:
 
-* ESP32 WROOM-32 DevKit
-* 0.96" SSD1306 OLED
-* DS3231 RTC
-* microSD card module
-* 4×4 membrane keypad
-* KY-023 analog joystick
-* Li-ion/LiPo power system
+* Notes
+* Saved wiki research
+* Game data
+* Configuration files
 
-The exact hardware configuration is kept in the project hardware/configuration files rather than being scattered throughout the application code.
+## Architecture
 
-## Software Structure
+v0.1.0 also marks the beginning of the project's more structured architecture, separating responsibilities into areas such as:
 
-The project is being built around a modular structure:
+* `hardware/` — physical device interfaces
+* `core/` — application state and navigation
+* `apps/` — individual applications
+* `services/` — external/network services
+* `utils/` — shared utilities
 
-```text
-src/
-├── apps/
-├── core/
-├── hardware/
-├── input/
-├── games/
-└── main.cpp
-```
+This structure is intended to make future features easier to add without turning the project into one large collection of files.
 
-The general idea is to keep:
+## What This Release Represents
 
-* `hardware/` responsible for physical hardware
-* `input/` responsible for input methods
-* `core/` responsible for application state and navigation
-* `apps/` responsible for individual applications
-* `games/` responsible for games
-* `main.cpp` responsible mainly for initialization and the main application loop
+v0.1.0 is the foundation of the ESP32 Pocket Computer.
 
-This structure is still evolving as the project grows.
+It is not intended to be the final form of the device. Instead, it establishes the hardware integration, user interface, application system, storage system, and overall architecture that future releases can build on.
 
-## v0.1.0
-
-The first milestone is intentionally more about **foundation than polish**.
-
-### Done / Targeted
-
-* [x] Home menu
-* [x] App navigation
-* [x] OLED display system
-* [x] Keypad input
-* [x] Joystick input
-* [x] RTC integration
-* [x] SD card integration
-* [x] Notes
-* [x] File browser / viewer
-* [x] Wi-Fi scanner
-* [x] Calculator
-* [x] Game launcher
-* [x] Snake
-* [x] Pong
-* [x] Flappy
-* [x] WikiReader
-* [x] Diagnostics
-* [ ] Final v0.1.0 cleanup and stabilization
-
-## What's Next
-
-After the first functional prototype, the focus can shift from **"does it work?"** to **"does this feel like a real device?"**
-
-That means improving the UI, tightening the architecture, making the applications more consistent, improving performance, and adding features that actually make the device more useful.
-
-## Why I'm Building This
-
-I wanted something more meaningful than a collection of small ESP32 projects.
-
-The idea is to build a real pocket device from the hardware up — something with its own interface, applications, storage, input system, and eventually its own identity.
-
-It is still a work in progress, but v0.1.0 is the first step toward making that idea real.
+Future versions can focus on improving existing applications, adding new functionality, refining the UI, and making the device more reliable and practical to use.
