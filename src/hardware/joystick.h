@@ -1,7 +1,7 @@
 #pragma once
 
-unsigned long JOY_X_REPEAT_MS = 550;
-unsigned long JOY_Y_REPEAT_MS = 180;
+constexpr unsigned long JOY_X_REPEAT_MS = 550;
+constexpr unsigned long JOY_Y_REPEAT_MS = 180;
 
 struct JoyDir {
   bool up, down, left, right;

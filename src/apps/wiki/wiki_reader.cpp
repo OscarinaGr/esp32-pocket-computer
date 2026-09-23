@@ -64,6 +64,124 @@ const int WIKI_VISIBLE_LINES = 4;
 // WIKIREADER
 // ============================================================
 
+
+// ============================================================
+// WIKI TEXT WRAPPING
+// ============================================================
+
+int countWrappedLines(String text) {
+
+  if (text.length() == 0)
+    return 0;
+
+
+  int lines = 1;
+  int chars = 0;
+
+
+  for (int i = 0; i < text.length(); i++) {
+
+    char c = text[i];
+
+
+    if (c == '\n') {
+
+      lines++;
+      chars = 0;
+
+      continue;
+    }
+
+
+    chars++;
+
+    if (chars >= WIKI_CHARS_PER_LINE) {
+
+      lines++;
+      chars = 0;
+    }
+  }
+
+
+  return lines;
+}
+
+
+String getWrappedLine(
+  String text,
+  int targetLine
+) {
+
+  int currentLine = 0;
+  String line = "";
+
+
+  for (int i = 0; i < text.length(); i++) {
+
+    char c = text[i];
+
+
+    if (c == '\n') {
+
+      if (currentLine == targetLine)
+        return line;
+
+      currentLine++;
+      line = "";
+
+      continue;
+    }
+
+
+    line += c;
+
+
+    if (line.length() >= WIKI_CHARS_PER_LINE) {
+
+      if (currentLine == targetLine)
+        return line;
+
+      currentLine++;
+
+      line = "";
+    }
+  }
+
+
+  if (currentLine == targetLine)
+    return line;
+
+
+  return "";
+}
+
+
+
+// ============================================================
+// RESET WIKIREADER
+// ============================================================
+
+void resetWikiReader() {
+
+  wikiScreen = WIKI_MENU;
+
+  wikiQuery = "";
+  wikiResult = "";
+
+  wikiTitle = "";
+  wikiSummary = "";
+  wikiURL = "";
+
+  wikiCapsOn = false;
+
+  wikiPage = 0;
+  wikiScroll = 0;
+
+  wikiOpenedLibraryPath = "";
+
+  wikiLibraryIndex = 0;
+}
+
 // ============================================================
 // WIKI MENU
 // ============================================================
@@ -477,97 +595,6 @@ void handleWikiResult() {
   }
 }
 
-// ============================================================
-// WIKI TEXT WRAPPING
-// ============================================================
-
-int countWrappedLines(String text) {
-
-  if (text.length() == 0)
-    return 0;
-
-
-  int lines = 1;
-  int chars = 0;
-
-
-  for (int i = 0; i < text.length(); i++) {
-
-    char c = text[i];
-
-
-    if (c == '\n') {
-
-      lines++;
-      chars = 0;
-
-      continue;
-    }
-
-
-    chars++;
-
-    if (chars >= WIKI_CHARS_PER_LINE) {
-
-      lines++;
-      chars = 0;
-    }
-  }
-
-
-  return lines;
-}
-
-
-String getWrappedLine(
-  String text,
-  int targetLine
-) {
-
-  int currentLine = 0;
-  String line = "";
-
-
-  for (int i = 0; i < text.length(); i++) {
-
-    char c = text[i];
-
-
-    if (c == '\n') {
-
-      if (currentLine == targetLine)
-        return line;
-
-      currentLine++;
-      line = "";
-
-      continue;
-    }
-
-
-    line += c;
-
-
-    if (line.length() >= WIKI_CHARS_PER_LINE) {
-
-      if (currentLine == targetLine)
-        return line;
-
-      currentLine++;
-
-      line = "";
-    }
-  }
-
-
-  if (currentLine == targetLine)
-    return line;
-
-
-  return "";
-}
-
-
 void drawWikiLibrary() {
 
   display.clearDisplay();
@@ -931,62 +958,6 @@ void handleWikiLibraryView() {
   }
 }
 
-// ============================================================
-// RESET WIKIREADER
-// ============================================================
-
-void resetWikiReader() {
-
-  wikiScreen = WIKI_MENU;
-
-  wikiQuery = "";
-  wikiResult = "";
-
-  wikiTitle = "";
-  wikiSummary = "";
-  wikiURL = "";
-
-  wikiCapsOn = false;
-
-  wikiPage = 0;
-  wikiScroll = 0;
-
-  wikiOpenedLibraryPath = "";
-
-  wikiLibraryIndex = 0;
-}
-
-// ============================================================
-// CENTRAL WIKIREADER
-// ============================================================
-
-void handleWikiReader() {
-
-  switch (wikiScreen) {
-
-    case WIKI_MENU:
-      handleWikiMenu();
-      break;
-
-    case WIKI_SEARCH:
-      handleWikiSearch();
-      break;
-
-    case WIKI_RESULT:
-      handleWikiResult();
-      break;
-
-    case WIKI_LIBRARY:
-      handleWikiLibrary();
-      break;
-
-    case WIKI_LIBRARY_VIEW:
-      handleWikiLibraryView();
-      break;
-  }
-}
-
-
 
 // ============================================================
 // WIKI SEARCH
@@ -1086,4 +1057,36 @@ void handleWikiSearch() {
   wikiScroll = 0;
 
   wikiScreen = WIKI_RESULT;
+}
+
+
+
+// ============================================================
+// CENTRAL WIKIREADER
+// ============================================================
+
+void handleWikiReader() {
+
+  switch (wikiScreen) {
+
+    case WIKI_MENU:
+      handleWikiMenu();
+      break;
+
+    case WIKI_SEARCH:
+      handleWikiSearch();
+      break;
+
+    case WIKI_RESULT:
+      handleWikiResult();
+      break;
+
+    case WIKI_LIBRARY:
+      handleWikiLibrary();
+      break;
+
+    case WIKI_LIBRARY_VIEW:
+      handleWikiLibraryView();
+      break;
+  }
 }

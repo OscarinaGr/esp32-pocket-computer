@@ -3,7 +3,6 @@
 #include "wiki_reader.h"
 #include "../../hardware/sd_card.h"
 
-#include <Arduino.h>
 
 
 

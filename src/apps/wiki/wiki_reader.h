@@ -23,5 +23,7 @@ extern int wikiLibraryIndex;
 
 extern String wikiOpenedLibraryPath;
 
-void drawWikiSearch();
+void handleWikiLibrary();
 void handleWikiSearch();
+
+void handleWikiReader();

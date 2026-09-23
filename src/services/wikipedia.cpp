@@ -1,6 +1,5 @@
 #include "wikipedia.h"
 
-#include <Arduino.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
 

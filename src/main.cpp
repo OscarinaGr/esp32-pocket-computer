@@ -14,7 +14,7 @@
 #include "apps/system.h"
 #include "apps/calculator.h"
 #include "apps/games/games.h"
-#include "apps/wiki_reader.h"
+#include "apps/wiki/wiki_reader.h"
 #include "apps/clock.h"
 
 #include "modules/file_browser.h"
@@ -86,8 +86,7 @@ void loop() {
       break;
 
     case APP_WIKIREADER:
-      // handleWikiReader();
-      Serial.print("HandleWikiReader WorkInProgress");
+      handleWikiReader();
       break;
 
     case APP_CLOCK_SETTINGS:
