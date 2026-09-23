@@ -1,5 +1,8 @@
 #pragma once
 
+unsigned long JOY_X_REPEAT_MS = 550;
+unsigned long JOY_Y_REPEAT_MS = 180;
+
 struct JoyDir {
   bool up, down, left, right;
 };
@@ -12,6 +15,6 @@ int joystickYPosition(int minValue, int maxValue);
 int getJoystickX();
 int getJoystickY();
 
-int joyVertical();
-int joyHorizontal();
+int joyVertical(unsigned long repeatMs = JOY_Y_REPEAT_MS);
+int joyHorizontal(unsigned long repeatMs = JOY_X_REPEAT_MS);
 JoyDir readJoystickDirection();

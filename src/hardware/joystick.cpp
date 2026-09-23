@@ -14,16 +14,10 @@
 
 // Vertical = scrolling. Kept sensitive/fast for easy navigation.
 #define JOY_Y_DEADZONE   500
-#define JOY_Y_REPEAT_MS  180
 
 // Horizontal = paging. Deliberately less sensitive: bigger
 // deadzone + longer cooldown, so pages don't change by accident.
 #define JOY_X_DEADZONE   1000
-#define JOY_X_REPEAT_MS  550
-const int T9_SCROLL_STEP = 8;
-
-const unsigned long T9_SCROLL_REPEAT_MS = 100;
-unsigned long lastT9ScrollTime = 0;
 
 // Used for real-time game movement (Snake), no repeat cooldown,
 // just a deadzone.
@@ -51,7 +45,7 @@ int joystickYPosition(int minValue, int maxValue) {
 // Discrete, debounced vertical read for scrolling menus/lists.
 // Returns -1 (up), 1 (down), or 0. Fast repeat, small deadzone
 // -> easy, responsive scrolling.
-int joyVertical() {
+int joyVertical(unsigned long repeatMs) {
 
   int raw = analogRead(JOY_Y_PIN);
   int delta = raw - JOY_CENTER;
@@ -60,7 +54,7 @@ int joyVertical() {
 
   if (abs(delta) < JOY_Y_DEADZONE) return 0;
 
-  if (millis() - lastJoyYTime < JOY_Y_REPEAT_MS) return 0;
+  if (millis() - lastJoyYTime < repeatMs) return 0;
 
   lastJoyYTime = millis();
 
@@ -72,7 +66,7 @@ int joyVertical() {
 // Returns -1 (left), 1 (right), or 0. Bigger deadzone + longer
 // cooldown than joyVertical() on purpose -> "less sensitive",
 // so it takes a deliberate push to flip a page.
-int joyHorizontal() {
+int joyHorizontal(unsigned long repeatMs) {
 
   int raw = analogRead(JOY_X_PIN);
   int delta = raw - JOY_CENTER;
@@ -81,7 +75,7 @@ int joyHorizontal() {
 
   if (abs(delta) < JOY_X_DEADZONE) return 0;
 
-  if (millis() - lastJoyXTime < JOY_X_REPEAT_MS) return 0;
+  if (millis() - lastJoyXTime < repeatMs) return 0;
 
   lastJoyXTime = millis();
 
