@@ -5,6 +5,9 @@
 #include "../../hardware/joystick.h"
 #include "../../hardware/display.h"
 
+#include "games.h"
+#include "game_scores.h"
+
 #include <Arduino.h>
 
 
@@ -68,10 +71,14 @@ void moveFlappy() {
 
   if (inPipeX && !inGap) {
     flapGameOver = true;
+
+    bool newHighScore = updateHighScore(GAME_FLAPPY, flapScore);
   }
 
   if (flapY < 10 || flapY > 60) {
     flapGameOver = true;
+
+    bool newHighScore = updateHighScore(GAME_FLAPPY, flapScore);
   }
 }
 
@@ -97,7 +104,6 @@ void drawFlappy() {
   display.print(flapScore);
 
   if (flapGameOver) {
-
     display.fillRect(20, 24, 88, 20, SSD1306_BLACK);
     display.drawRect(20, 24, 88, 20, SSD1306_WHITE);
 

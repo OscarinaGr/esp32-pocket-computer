@@ -1,97 +1,101 @@
+#include "tavily_search.h"
 
-// const char* TAVILY_API_KEY = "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";
+#include <HTTPClient.h>
+#include <ArduinoJson.h>
 
-// // ============================================================
-// // TAVILY SEARCH
-// // ============================================================
+const char* TAVILY_API_KEY = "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";
 
-// String tavilySearch(String query) {
+// ============================================================
+// TAVILY SEARCH
+// ============================================================
 
-//     HTTPClient http;
+String tavilySearch(String query) {
 
-//     String url = "https://api.tavily.com/search";
+    HTTPClient http;
 
-//     http.begin(url);
+    String url = "https://api.tavily.com/search";
 
-//     http.addHeader("Content-Type", "application/json");
-//     http.addHeader("Authorization", String("Bearer ") + TAVILY_API_KEY);
+    http.begin(url);
 
-//     // Build JSON request
-//     JsonDocument requestDoc;
+    http.addHeader("Content-Type", "application/json");
+    http.addHeader("Authorization", String("Bearer ") + TAVILY_API_KEY);
 
-//     requestDoc["query"] = query;
-//     requestDoc["search_depth"] = "basic";
-//     requestDoc["include_answer"] = true;
-//     requestDoc["include_raw_content"] = false;
-//     requestDoc["max_results"] = 1;
+    // Build JSON request
+    JsonDocument requestDoc;
 
-//     String requestBody;
-//     serializeJson(requestDoc, requestBody);
+    requestDoc["query"] = query;
+    requestDoc["search_depth"] = "basic";
+    requestDoc["include_answer"] = true;
+    requestDoc["include_raw_content"] = false;
+    requestDoc["max_results"] = 1;
 
-//     int httpCode = http.POST(requestBody);
+    String requestBody;
+    serializeJson(requestDoc, requestBody);
 
-//     if (httpCode != 200) {
-//         String error = http.getString();
+    int httpCode = http.POST(requestBody);
 
-//         Serial.print("Tavily HTTP error: ");
-//         Serial.println(httpCode);
-//         Serial.println(error);
+    if (httpCode != 200) {
+        String error = http.getString();
 
-//         http.end();
-//         return "Search failed";
-//     }
+        Serial.print("Tavily HTTP error: ");
+        Serial.println(httpCode);
+        Serial.println(error);
 
-//     String payload = http.getString();
+        http.end();
+        return "Search failed";
+    }
 
-//     http.end();
+    String payload = http.getString();
 
-//     // Parse response
-//     JsonDocument doc;
+    http.end();
 
-//     DeserializationError error =
-//         deserializeJson(doc, payload);
+    // Parse response
+    JsonDocument doc;
 
-//     if (error) {
-//         Serial.println("Tavily JSON error");
-//         return "JSON error";
-//     }
+    DeserializationError error =
+        deserializeJson(doc, payload);
 
-//     // Tavily's generated answer
-//     String answer = doc["answer"] | "";
+    if (error) {
+        Serial.println("Tavily JSON error");
+        return "JSON error";
+    }
 
-//     if (answer.length() > 0) {
-//         return answer;
-//     }
+    // Tavily's generated answer
+    String answer = doc["answer"] | "";
 
-//     // Fallback: use the search results
-//     JsonArray results = doc["results"];
+    if (answer.length() > 0) {
+        return answer;
+    }
 
-//     if (results.isNull() || results.size() == 0) {
-//         return "No results found";
-//     }
+    // Fallback: use the search results
+    JsonArray results = doc["results"];
 
-//     String output = "";
+    if (results.isNull() || results.size() == 0) {
+        return "No results found";
+    }
 
-//     for (JsonObject result : results) {
+    String output = "";
 
-//         String title =
-//             result["title"] | "";
+    for (JsonObject result : results) {
 
-//         String content =
-//             result["content"] | "";
+        String title =
+            result["title"] | "";
 
-//         if (title.length() > 0) {
-//             output += title;
-//             output += "\n";
-//         }
+        String content =
+            result["content"] | "";
 
-//         if (content.length() > 0) {
-//             output += content;
-//             output += "\n";
-//         }
+        if (title.length() > 0) {
+            output += title;
+            output += "\n";
+        }
 
-//         output += "\n";
-//     }
+        if (content.length() > 0) {
+            output += content;
+            output += "\n";
+        }
 
-//     return output;
-// }
+        output += "\n";
+    }
+
+    return output;
+}

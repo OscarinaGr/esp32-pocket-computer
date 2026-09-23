@@ -136,6 +136,30 @@ bool sdReadText(const char* path, String& output) {
     return true;
 }
 
+bool sdWriteText(const char* path, const String& text) {
+
+    if (!isSDReady()) {
+        return false;
+    }
+
+    // Remove the old file so we completely replace its contents.
+    if (SD.exists(path)) {
+        SD.remove(path);
+    }
+
+    File file = SD.open(path, FILE_WRITE);
+
+    if (!file) {
+        return false;
+    }
+
+    size_t written = file.print(text);
+
+    file.close();
+
+    return written == text.length();
+}
+
 
 // ============================================================
 // APPEND LINE

@@ -1,12 +1,12 @@
 #include "file_browser.h"
 
-#include "../hardware/display.h"
-#include "../hardware/joystick.h"
-#include "../hardware/keypad.h"
-#include "../hardware/sd_card.h"
+#include "../../hardware/display.h"
+#include "../../hardware/joystick.h"
+#include "../../hardware/keypad.h"
+#include "../../hardware/sd_card.h"
 
-#include "../core/app_state.h"
-#include "../core/navigation.h"
+#include "../../core/app_state.h"
+#include "../../core/navigation.h"
 
 
 // ============================================================
@@ -233,13 +233,38 @@ void handleFileBrowser() {
     char key =
         getKey();
 
-
     // --------------------------------------------------------
-    // BACK HOME
+    // BACK
     // --------------------------------------------------------
 
     if (key == '*') {
 
+        // If inside a directory, go to its parent.
+        if (currentDirectory != "/") {
+
+            int lastSlash =
+                currentDirectory.lastIndexOf('/');
+
+            if (lastSlash <= 0) {
+
+                currentDirectory = "/";
+
+            } else {
+
+                currentDirectory =
+                    currentDirectory.substring(
+                        0,
+                        lastSlash
+                    );
+            }
+
+            fileIndex = 0;
+            loaded = false;
+
+            return;
+        }
+
+        // Already at storage root -> leave file browser.
         returnHome();
 
         loaded = false;

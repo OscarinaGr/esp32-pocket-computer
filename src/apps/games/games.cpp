@@ -9,6 +9,8 @@
 #include "../../core/app_state.h"
 #include "../../core/navigation.h"
 
+#include "game_scores.h"
+
 // ============================================================
 // GAME HANDLERS
 // ============================================================
@@ -141,13 +143,6 @@ const unsigned char flappyLogo[] PROGMEM = {
 // ============================================================
 // GAME DATA
 // ============================================================
-
-enum GameIndex {
-    GAME_SNAKE = 0,
-    GAME_PONG,
-    GAME_FLAPPY,
-    GAME_COUNT
-};
 
 const char* gameNames[GAME_COUNT] = {
     "SNAKE",
@@ -484,6 +479,8 @@ void handleGames() {
         selectedGame = 0;
         animationOffset = 0;
         gameAppState = GAME_STATE_LAUNCHER;
+
+        loadGameScores();
     }
 
     // Read input exactly once per frame and hand it down to

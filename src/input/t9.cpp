@@ -1,8 +1,10 @@
 #include "t9.h"
 
+#include "../hardware/keypad.h"
 #include "../hardware/display.h"
-#include "../config.h"
+#include "../hardware/joystick.h"
 
+#include "../config.h"
 
 String textBuffer = "";
 
@@ -32,6 +34,11 @@ constexpr int T9_TEXT_Y = 22;
 constexpr int T9_TEXT_WIDTH = SCREEN_WIDTH - T9_TEXT_X;
 
 int t9ScrollOffset = 0;
+
+const int T9_SCROLL_STEP = 8;
+
+const unsigned long T9_SCROLL_REPEAT_MS = 100;
+unsigned long lastT9ScrollTime = 0;
 
 }
 
@@ -278,183 +285,129 @@ void resetT9() {
   t9ScrollOffset = 0;
 }
 
+void handleT9HorizontalScroll(String &target) {
 
-// void handleT9HorizontalScroll(String &target) {
+  int direction = joyHorizontal(T9_SCROLL_REPEAT_MS);
 
-//   int x = analogRead(JOY_X_PIN);
+  if (direction == 0)
+    return;
 
-//   if (JOY_INVERT_X)
-//     x = 4095 - x;
+  t9ScrollOffset += direction * T9_SCROLL_STEP;
 
-//   if (
-//     millis() - lastT9ScrollTime <
-//     T9_SCROLL_REPEAT_MS
-//   )
-//     return;
+  int maxScroll = getT9MaxScroll(target);
 
+  t9ScrollOffset = constrain(
+    t9ScrollOffset,
+    0,
+    maxScroll
+  );
+}
 
-//   bool moved = false;
 
+T9Action handleT9Input(
+  String &target,
+  bool &capsOn
+) {
 
-//   // ----------------------------------------------------------
-//   // LEFT
-//   // ----------------------------------------------------------
+  // ----------------------------------------------------------
+  // HORIZONTAL SCROLL
+  // ----------------------------------------------------------
 
-//   if (
-//     x <
-//     JOY_CENTER - JOY_X_DEADZONE
-//   ) {
+  handleT9HorizontalScroll(target);
 
-//     t9ScrollOffset -= T9_SCROLL_STEP;
 
-//     moved = true;
-//   }
+  char key = getKey();
 
+  if (!key)
+    return T9_NONE;
 
-//   // ----------------------------------------------------------
-//   // RIGHT
-//   // ----------------------------------------------------------
 
-//   else if (
-//     x >
-//     JOY_CENTER + JOY_X_DEADZONE
-//   ) {
+  // ----------------------------------------------------------
+  // CANCEL
+  // ----------------------------------------------------------
 
-//     t9ScrollOffset += T9_SCROLL_STEP;
+  if (key == '*') {
 
-//     moved = true;
-//   }
+    return T9_CANCEL;
+  }
 
 
-//   if (!moved)
-//     return;
+  // ----------------------------------------------------------
+  // CONFIRM
+  // ----------------------------------------------------------
 
+  if (key == 'D') {
 
-//   // ----------------------------------------------------------
-//   // Clamp to the actual text width
-//   // ----------------------------------------------------------
+    return T9_CONFIRM;
+  }
 
-//   int maxScroll =
-//     getT9MaxScroll(target);
 
+  // ----------------------------------------------------------
+  // CAPS
+  // ----------------------------------------------------------
 
-//   t9ScrollOffset =
-//     constrain(
-//       t9ScrollOffset,
-//       0,
-//       maxScroll
-//     );
+  if (key == '#') {
 
+    capsOn = !capsOn;
 
-//   lastT9ScrollTime =
-//     millis();
-// }
+    return T9_CHANGED;
+  }
 
 
-// T9Action handleT9Input(
-//   String &target,
-//   bool &capsOn
-// ) {
+  // ----------------------------------------------------------
+  // BACKSPACE
+  // ----------------------------------------------------------
 
-//   // ----------------------------------------------------------
-//   // HORIZONTAL SCROLL
-//   // ----------------------------------------------------------
+  if (key == 'C') {
 
-//   handleT9HorizontalScroll(target);
+    if (target.length() > 0) {
 
+      target.remove(
+        target.length() - 1
+      );
+    }
 
-//   char key = getKey();
 
-//   if (!key)
-//     return T9_NONE;
+    // Recalculate after deletion.
+    int maxScroll =
+      getT9MaxScroll(target);
 
 
-//   // ----------------------------------------------------------
-//   // CANCEL
-//   // ----------------------------------------------------------
+    if (t9ScrollOffset > maxScroll)
+      t9ScrollOffset = maxScroll;
 
-//   if (key == '*') {
 
-//     return T9_CANCEL;
-//   }
+    return T9_CHANGED;
+  }
 
 
-//   // ----------------------------------------------------------
-//   // CONFIRM
-//   // ----------------------------------------------------------
+  // ----------------------------------------------------------
+  // T9 INPUT
+  // ----------------------------------------------------------
 
-//   if (key == 'D') {
+  if (
+    key >= '0' &&
+    key <= '9'
+  ) {
 
-//     return T9_CONFIRM;
-//   }
+    t9Process(
+      key,
+      target,
+      capsOn
+    );
 
 
-//   // ----------------------------------------------------------
-//   // CAPS
-//   // ----------------------------------------------------------
+    // --------------------------------------------------------
+    // Automatically reveal newest character.
+    // --------------------------------------------------------
 
-//   if (key == '#') {
+    t9ScrollOffset =
+      getT9MaxScroll(target);
 
-//     capsOn = !capsOn;
 
-//     return T9_CHANGED;
-//   }
+    return T9_CHANGED;
+  }
 
 
-//   // ----------------------------------------------------------
-//   // BACKSPACE
-//   // ----------------------------------------------------------
-
-//   if (key == 'C') {
-
-//     if (target.length() > 0) {
-
-//       target.remove(
-//         target.length() - 1
-//       );
-//     }
-
-
-//     // Recalculate after deletion.
-//     int maxScroll =
-//       getT9MaxScroll(target);
-
-
-//     if (t9ScrollOffset > maxScroll)
-//       t9ScrollOffset = maxScroll;
-
-
-//     return T9_CHANGED;
-//   }
-
-
-//   // ----------------------------------------------------------
-//   // T9 INPUT
-//   // ----------------------------------------------------------
-
-//   if (
-//     key >= '0' &&
-//     key <= '9'
-//   ) {
-
-//     t9Process(
-//       key,
-//       target,
-//       capsOn
-//     );
-
-
-//     // --------------------------------------------------------
-//     // Automatically reveal newest character.
-//     // --------------------------------------------------------
-
-//     t9ScrollOffset =
-//       getT9MaxScroll(target);
-
-
-//     return T9_CHANGED;
-//   }
-
-
-//   return T9_NONE;
-// }
+  return T9_NONE;
+}

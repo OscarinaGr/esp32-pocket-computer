@@ -8,6 +8,9 @@
 #include "../../hardware/keypad.h"
 #include "../../hardware/joystick.h"
 
+#include "games.h"
+#include "game_scores.h"
+
 // ============================================================
 // PONG
 // ============================================================
@@ -70,6 +73,8 @@ void movePongBall() {
     } else if (pongBallX >= 128) {
 
       pongGameOver = true;
+
+      updateHighScore(GAME_PONG, pongScore);
     }
   }
 }

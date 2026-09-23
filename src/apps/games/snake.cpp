@@ -6,6 +6,9 @@
 #include "../../hardware/display.h"
 #include "../../hardware/joystick.h"
 
+#include "games.h"
+#include "game_scores.h"
+
 // ============================================================
 // SNAKE
 // ============================================================
@@ -125,6 +128,8 @@ void moveSnake() {
 
     snakeGameOver = true;
 
+    updateHighScore(GAME_SNAKE, snakeScore);
+
     return;
   }
 
@@ -146,6 +151,8 @@ void moveSnake() {
     ) {
 
       snakeGameOver = true;
+
+      updateHighScore(GAME_SNAKE, snakeScore);
 
       return;
     }
