@@ -15,6 +15,7 @@
 #include "apps/calculator.h"
 #include "apps/games/games.h"
 #include "apps/wiki/wiki_reader.h"
+#include "apps/mp3_player.h"
 #include "apps/clock.h"
 
 #include "modules/files/file_browser.h"
@@ -87,6 +88,10 @@ void loop() {
 
     case APP_WIKIREADER:
       handleWikiReader();
+      break;
+
+    case APP_MP3PLAYER:
+      handleMP3Player();
       break;
 
     case APP_CLOCK_SETTINGS:
