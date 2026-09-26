@@ -20,8 +20,9 @@ struct WhatsAppChat {
 
 struct WhatsAppMessage {
     String type;
-    String text;
     String timestamp;
+    String senderName;
+    String text;
 };
 
 

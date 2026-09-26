@@ -352,6 +352,10 @@ bool getWhatsAppHistory(
             msg["timestamp"] |
             "";
 
+        messages[messageCount].senderName =
+            msg["senderName"] |
+            "";
+
 
         // GREEN-API text messages
         String text =

@@ -22,7 +22,7 @@
 namespace {
 
 constexpr int MAX_CHATS = 8;
-constexpr int MAX_MESSAGES = 10;
+constexpr int MAX_MESSAGES = 20;
 
 constexpr unsigned long MULTITAP_TIMEOUT = 900;
 
@@ -51,6 +51,7 @@ WhatsAppMessage messages[MAX_MESSAGES];
 int messageCount = 0;
 
 int selectedChat = 0;
+int historyScroll = 0;
 
 String composeText;
 bool caps = false;
@@ -77,10 +78,9 @@ bool loadChats() {
 // ============================================================
 // LOAD HISTORY
 // ============================================================
-
 bool loadHistory() {
-
     messageCount = 0;
+    historyScroll = 0;
 
     if (chatCount <= 0)
         return false;
@@ -92,7 +92,6 @@ bool loadHistory() {
         messageCount
     );
 }
-
 
 // ============================================================
 // DRAW CHATS
@@ -205,8 +204,6 @@ void drawChats() {
 
     display.display();
 }
-
-
 // ============================================================
 // DRAW HISTORY
 // ============================================================
@@ -214,90 +211,331 @@ void drawChats() {
 void drawHistory() {
 
     display.clearDisplay();
-
     display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
 
+    // ========================================================
+    // HEADER
+    // ========================================================
 
-    String name =
-        chats[selectedChat].name;
+    String chatName = chats[selectedChat].name;
 
+    if (chatName.length() == 0)
+        chatName = "Chat";
 
-    if (name.length() == 0)
-        name = "Chat";
-
-
-    if (name.length() > 20)
-        name = name.substring(0, 20);
-
+    if (chatName.length() > 20)
+        chatName = chatName.substring(0, 20);
 
     display.setCursor(0, 0);
-    display.print(name);
+    display.print(chatName);
 
+    // ========================================================
+    // EMPTY
+    // ========================================================
 
     if (messageCount == 0) {
 
         display.setCursor(0, 20);
         display.print("No messages");
 
-        display.setCursor(0, 55);
-        display.print("D: compose");
+        display.setCursor(0, 56);
+        display.print("D: message");
 
         display.display();
         return;
     }
 
+    // ========================================================
+    // BUILD RENDERED LINES
+    // ========================================================
 
-    // GREEN-API gives newest first.
+    struct HistoryLine {
+        String text;
+    };
+
+    constexpr int MAX_LINES = 100;
+    constexpr int CHARS_PER_LINE = 21;
+
+    HistoryLine lines[MAX_LINES];
+    int lineCount = 0;
+
+    // GREEN-API history:
+    // messages[0] = newest
     //
-    // OLED displays the newest messages first for now.
-    // We will improve scrolling later.
+    // Render oldest -> newest.
+    for (int i = messageCount - 1; i >= 0; i--) {
 
-    int visible =
-        min(messageCount, 5);
+        if (lineCount >= MAX_LINES)
+            break;
+
+        // ----------------------------------------------------
+        // SENDER
+        // ----------------------------------------------------
+
+        String sender;
+
+        if (messages[i].type == "outgoing") {
+
+            sender = "You";
+
+        } else {
+
+            sender = messages[i].senderName;
+
+            if (sender.length() == 0)
+                sender = "Unknown";
+        }
+
+        if (sender.length() > 20)
+            sender = sender.substring(0, 20);
+
+        lines[lineCount++].text =
+            sender + ":";
 
 
-    for (int i = 0; i < visible; i++) {
+        // ----------------------------------------------------
+        // MESSAGE
+        // ----------------------------------------------------
+
+        String text = messages[i].text;
+
+        if (text.length() == 0)
+            text = "[empty]";
+
+
+        // ----------------------------------------------------
+        // HANDLE EXPLICIT NEWLINES
+        // ----------------------------------------------------
+
+        while (
+            text.length() > 0 &&
+            lineCount < MAX_LINES
+        ) {
+
+            int newlinePos =
+                text.indexOf('\n');
+
+            String paragraph;
+
+
+            // ------------------------------------------------
+            // Extract one explicit line
+            // ------------------------------------------------
+
+            if (newlinePos >= 0) {
+
+                paragraph =
+                    text.substring(
+                        0,
+                        newlinePos
+                    );
+
+                text =
+                    text.substring(
+                        newlinePos + 1
+                    );
+
+            } else {
+
+                paragraph = text;
+                text = "";
+            }
+
+
+            // ------------------------------------------------
+            // Remove CR from Windows-style \r\n
+            // ------------------------------------------------
+
+            if (paragraph.endsWith("\r"))
+                paragraph.remove(
+                    paragraph.length() - 1
+                );
+
+
+            // ------------------------------------------------
+            // Empty line
+            // ------------------------------------------------
+
+            if (paragraph.length() == 0) {
+
+                lines[lineCount++].text = "";
+
+                continue;
+            }
+
+
+            // ------------------------------------------------
+            // WORD WRAP
+            // ------------------------------------------------
+
+            while (
+                paragraph.length() > 0 &&
+                lineCount < MAX_LINES
+            ) {
+
+                // Fits completely.
+                if (
+                    paragraph.length() <=
+                    CHARS_PER_LINE
+                ) {
+
+                    lines[lineCount++].text =
+                        " " + paragraph;
+
+                    break;
+                }
+
+
+                // ------------------------------------------------
+                // Find a space to break on.
+                // ------------------------------------------------
+
+                int breakAt =
+                    CHARS_PER_LINE;
+
+                for (
+                    int j = CHARS_PER_LINE - 1;
+                    j > 0;
+                    j--
+                ) {
+
+                    if (
+                        paragraph.charAt(j) ==
+                        ' '
+                    ) {
+
+                        breakAt = j;
+                        break;
+                    }
+                }
+
+
+                // ------------------------------------------------
+                // Extract wrapped section
+                // ------------------------------------------------
+
+                String part =
+                    paragraph.substring(
+                        0,
+                        breakAt
+                    );
+
+
+                while (part.endsWith(" "))
+                    part.remove(
+                        part.length() - 1
+                    );
+
+
+                lines[lineCount++].text =
+                    " " + part;
+
+
+                // ------------------------------------------------
+                // Remove consumed text
+                // ------------------------------------------------
+
+                paragraph =
+                    paragraph.substring(
+                        breakAt
+                    );
+
+
+                // Remove spaces after break.
+                while (
+                    paragraph.startsWith(" ")
+                ) {
+
+                    paragraph.remove(0, 1);
+                }
+            }
+        }
+
+        // ====================================================
+        // IMPORTANT:
+        // The for-loop closes HERE.
+        // ====================================================
+    }
+
+
+    // ========================================================
+    // SCROLLING
+    // ========================================================
+
+    constexpr int FIRST_Y = 10;
+    constexpr int LINE_HEIGHT = 9;
+    constexpr int VISIBLE_LINES = 5;
+
+    int maxScroll =
+        max(
+            0,
+            lineCount - VISIBLE_LINES
+        );
+
+
+    historyScroll =
+        constrain(
+            historyScroll,
+            0,
+            maxScroll
+        );
+
+
+    // historyScroll == 0
+    // -> newest content
+    //
+    // Larger historyScroll
+    // -> older content
+
+    int startLine =
+        lineCount -
+        VISIBLE_LINES -
+        historyScroll;
+
+
+    if (startLine < 0)
+        startLine = 0;
+
+
+    // ========================================================
+    // DRAW
+    // ========================================================
+
+    for (
+        int row = 0;
+        row < VISIBLE_LINES;
+        row++
+    ) {
+
+        int index =
+            startLine + row;
+
+        if (index >= lineCount)
+            break;
+
 
         int y =
-            10 + i * 9;
+            FIRST_Y +
+            row * LINE_HEIGHT;
 
 
         display.setCursor(0, y);
 
-
-        if (
-            messages[i].type ==
-            "outgoing"
-        ) {
-
-            display.print("You: ");
-
-        } else {
-
-            display.print("> ");
-        }
-
-
-        String text =
-            messages[i].text;
-
-
-        if (text.length() > 18)
-            text = text.substring(0, 18);
-
-
-        display.print(text);
+        display.print(
+            lines[index].text
+        );
     }
 
+
+    // ========================================================
+    // FOOTER
+    // ========================================================
 
     display.setCursor(0, 57);
     display.print("D: message");
 
-
     display.display();
 }
-
-
 // ============================================================
 // DRAW COMPOSER
 // ============================================================
@@ -507,49 +745,47 @@ void handleChats() {
 // ============================================================
 // HANDLE HISTORY
 // ============================================================
+// ============================================================
+// HANDLE HISTORY
+// ============================================================
 
 void handleHistory() {
-
     drawHistory();
 
+    int movement = joyVertical(180);
 
-    char key =
-        getKey();
+    if (movement < 0) {
+        // Up = older messages
+        historyScroll++;
+        return;
+    }
 
+    if (movement > 0) {
+        // Down = newer messages
+        if (historyScroll > 0)
+            historyScroll--;
+
+        return;
+    }
+
+    char key = getKey();
 
     if (!key)
         return;
 
-
-    // --------------------------------------------------------
-    // BACK
-    // --------------------------------------------------------
-
     if (key == '*') {
-
-        screen =
-            WA_CHATS;
-
+        screen = WA_CHATS;
         return;
     }
 
-
-    // --------------------------------------------------------
-    // COMPOSE
-    // --------------------------------------------------------
     if (key == 'D') {
-
         composeText = "";
-
         resetT9();
-
         caps = false;
-
-        screen =
-            WA_COMPOSE;
+        screen = WA_COMPOSE;
+        return;
     }
 }
-
 
 // ============================================================
 // PUBLIC APP HANDLER
