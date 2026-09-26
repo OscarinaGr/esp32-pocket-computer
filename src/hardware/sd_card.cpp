@@ -49,6 +49,32 @@ void initSD() {
 }
 
 
+void initSDMinimal() {
+
+    sdSPI.begin(
+        SD_SCK,
+        SD_MISO,
+        SD_MOSI,
+        SD_CS
+    );
+
+    if (!SD.begin(SD_CS, sdSPI)) {
+
+        Serial.println("SD FAILED");
+
+        showMessage(
+            "SD ERROR",
+            "Check card",
+            1000
+        );
+
+        return;
+    }
+
+    Serial.println("SD OK");
+}
+
+
 // ============================================================
 // DIRECTORY CREATION
 // ============================================================

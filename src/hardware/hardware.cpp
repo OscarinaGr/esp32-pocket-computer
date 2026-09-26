@@ -3,6 +3,7 @@
 #include "hardware.h"
 
 void initHardware() {
+    
     Wire.begin(SDA_PIN, SCL_PIN);
 
     initDisplay();

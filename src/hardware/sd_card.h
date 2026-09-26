@@ -4,6 +4,7 @@
 #include <SD.h>
 
 void initSD();
+void initSDMinimal();
 void createDirectories();
 
 bool isSDReady();

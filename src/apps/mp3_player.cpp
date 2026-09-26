@@ -1,1205 +1,704 @@
-// #include "mp3_player.h"
-// #include "../config.h"
-// #include "../core/navigation.h"
-
-// #include "esp_heap_caps.h"
-
-// #include "../services/audio.h"
-
-// #include "../hardware/display.h"
-// #include "../hardware/sd_card.h"
-// #include "../hardware/keypad.h"
-// #include "../hardware/joystick.h"
-
-// #include <SD.h>
-
-// #include "AudioTools.h"
-// #include "AudioTools/Communication/A2DPStream.h"
-// #include "AudioTools/AudioCodecs/CodecMP3Helix.h"
-
-// // If your installed AudioTools version keeps its classes under a
-// // namespace instead of exposing them globally (audio.cpp's usage of
-// // A2DPStream/MP3DecoderHelix/StreamCopy suggests it doesn't need one),
-// // uncomment:
-// // using namespace audio_tools;
-
-// // ============================================================
-// // CONFIG
-// // ============================================================
-
-// #define MUSIC_ROOT              "/music"
-// #define MAX_PLAYLISTS           16
-// #define MAX_TRACKS              64
-// #define NAME_LEN                32
-// #define LIST_VISIBLE_ROWS       5
-// #define ASSUMED_BITRATE_KBPS    128     // used only to estimate duration/seek offsets
-// #define SCROLL_INTERVAL_MS      300
-// #define VOLUME_STEP             0.1f
-
-// // ============================================================
-// // STATE
-// // ============================================================
-
-// enum PlayerScreen { SCREEN_PLAYLIST_MENU, SCREEN_TRACK_MENU, SCREEN_NOW_PLAYING };
-// enum PlaybackState { STATE_STOPPED, STATE_PLAYING, STATE_PAUSED };
+// ============================================================
+// MP3 PLAYER
+// ============================================================
 
-// // ---- Playlists (folders under /music) ----
-// static char playlistNames[MAX_PLAYLISTS][NAME_LEN];
-// static int  playlistCount = 0;
+#include "mp3_player.h"
 
-// // ---- Tracks in the currently loaded playlist ----
-// static char trackNames[MAX_TRACKS][NAME_LEN];
-// static int  trackCount = 0;
-// static int  currentPlaylistIndex = -1;
-// static int  currentTrackIndex = -1;
+#include "../services/audio.h"
+#include "../hardware/sd_card.h"
+#include "../hardware/display.h"
+#include "../hardware/keypad.h"
+#include "../hardware/joystick.h"
 
-// // NOTE: loading a playlist (e.g. to browse it) replaces trackNames for
-// // both browsing and playback. If you browse a different folder while a
-// // track is playing, Next/Previous will start following the newly
-// // browsed folder instead of the one currently playing. Select a track
-// // (or press Back without selecting) to avoid that if it matters to you.
+#include "../services/wifi.h"
 
-// static int shuffleOrder[MAX_TRACKS];
-// static int shufflePos = 0;
-// static int consecutiveOpenFailures = 0;
+#include "../core/app_state.h"
+#include "../core/navigation.h"
 
-// // ---- Menu cursors ----
-// static int cursorPlaylist = 0;
-// static int cursorTrack = 0;
+// ============================================================
+// SETTINGS
+// ============================================================
 
-// static PlayerScreen   currentScreen  = SCREEN_PLAYLIST_MENU;
-// static PlaybackState  playbackState  = STATE_STOPPED;
-// static RepeatMode     repeatMode     = REPEAT_OFF;
+#define MP3_MAX_ENTRIES     32
+#define MP3_VISIBLE_ENTRIES 5
+#define MP3_JOY_REPEAT      180
 
-// static bool shuffleEnabled    = false;
-// static bool shuffleAllEnabled = false;
+// ============================================================
+// SCREENS
+// ============================================================
 
-// static float volumeLevel      = 0.7f;
-// static bool  muted            = false;
-
-// static int speedMultiplier = 1;   // 1 or 2
-// static int baseSampleRate  = 0;   // captured from the file once decoding starts
-
-// // ---- Timing ----
-// static unsigned long trackStartMillis  = 0;
-// static unsigned long pausedAccumMillis = 0;
-// static unsigned long pauseStartMillis  = 0;
-
-// // ---- Scrolling track title ----
-// static int           scrollOffset     = 0;
-// static unsigned long lastScrollMillis = 0;
-
-// static void printAudioHeap(const char* label) {
-//     Serial.printf(
-//         "[AUDIO HEAP] %s | free=%u | largest=%u | min=%u\n",
-//         label,
-//         ESP.getFreeHeap(),
-//         heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),
-//         ESP.getMinFreeHeap()
-//     );
-// }
-
-// // ============================================================
-// // AUDIO PIPELINE (owned by this file)
-// // ============================================================
-// //
-// // IMPORTANT:
-// // These audio objects must NOT be global.
-// //
-// // MP3DecoderHelix has a constructor that can crash during ESP32
-// // global initialization. Therefore all audio pipeline objects are
-// // function-local statics and are created only when the MP3 player
-// // actually initializes.
-// //
-// // ============================================================
+enum MP3Screen {
+    MP3_BROWSER,
+    MP3_NOW_PLAYING
+};
 
-// static MP3DecoderHelix& getPlayerDecoder() {
+static MP3Screen currentScreen = MP3_BROWSER;
 
-//     static MP3DecoderHelix playerDecoder;
+// ============================================================
+// BROWSER STATE
+// ============================================================
 
-//     return playerDecoder;
-// }
+static String currentPath = "/music";
 
+static String entryNames[MP3_MAX_ENTRIES];
+static bool entryIsDirectory[MP3_MAX_ENTRIES];
 
-// static VolumeStream& getVolumeOut() {
+static int entryCount = 0;
+static int selectedEntry = 0;
+static int scrollOffset = 0;
 
-//     static VolumeStream volumeOut(
-//         getBluetoothOutput()
-//     );
+// ============================================================
+// PLAYBACK STATE
+// ============================================================
 
-//     return volumeOut;
-// }
+static String currentSong = "";
+static String currentSongPath = "";
 
+static bool playerInitialized = false;
 
-// static EncodedAudioStream& getPlayerDecoderStream() {
+// ============================================================
+// HELPERS
+// ============================================================
 
-//     static EncodedAudioStream playerDecoderStream(
-//         &getVolumeOut(),
-//         &getPlayerDecoder()
-//     );
+static bool isMP3File(const String& name) {
 
-//     return playerDecoderStream;
-// }
+    String lower = name;
+    lower.toLowerCase();
 
+    return lower.endsWith(".mp3");
+}
 
-// static StreamCopy& getPlayerCopier() {
 
-//     static StreamCopy playerCopier;
+// ============================================================
+// DIRECTORY PATH
+// ============================================================
 
-//     return playerCopier;
-// }
+static String buildEntryPath(int index) {
 
-// static File playerFile;
+    if (index < 0 || index >= entryCount) {
+        return "";
+    }
 
-// // ============================================================
-// // FORWARD DECLARATIONS
-// // ============================================================
+    String path = currentPath;
 
-// static void   scanPlaylists();
-// static void   loadPlaylist(int index);
-// static bool   isMp3(const String& name);
+    if (!path.endsWith("/")) {
+        path += "/";
+    }
 
-// static void   startTrack(int index);
-// static void   stopPlayback();
-// static void   pausePlayback();
-// static void   resumePlayback();
-// static void   playNext();
-// static void   playPrevious();
-// static void   goToNextIndex();
-// static void   goToPrevIndex();
-// static void   playRandomAcrossLibrary();
-// static void   seekBy(int deltaSeconds);
+    path += entryNames[index];
 
-// static void   buildShuffleOrder();
-// static void   toggleShuffle();
+    return path;
+}
 
-// static void   volumeUp();
-// static void   volumeDown();
-// static void   applyVolume();
-// static void   toggleMute();
 
-// static void   toggleSpeed();
-// static void   applySpeed();
-// static void   captureBaseSampleRateIfNeeded();
+// ============================================================
+// LOAD DIRECTORY
+// ============================================================
 
-// static void   resetScrollState();
-// static void   updateScrollState();
-// static String getScrolledTrackName();
+static void loadDirectory() {
 
-// static unsigned long getElapsedSeconds();
-// static unsigned long getEstimatedDurationSeconds();
-// static String         formatTime(unsigned long totalSeconds);
+    entryCount = 0;
+    selectedEntry = 0;
+    scrollOffset = 0;
 
-// static void handlePlaylistMenuInput(PlayerAction action);
-// static void handleTrackMenuInput(PlayerAction action);
-// static void handleNowPlayingInput(PlayerAction action);
+    if (!sdListDirectory(
+            currentPath.c_str(),
+            entryNames,
+            entryIsDirectory,
+            MP3_MAX_ENTRIES,
+            entryCount
+        )) {
 
-// static void drawPlaylistMenu();
-// static void drawTrackMenu();
-// static void drawNowPlaying();
-// static void drawListWindow(const char list[][NAME_LEN], int count, int cursor);
-// static void drawVolumeBar(int x, int y, int w, int h);
+        Serial.print(
+            "MP3: failed to read "
+        );
 
+        Serial.println(
+            currentPath
+        );
 
-// // ============================================================
-// // PLAYLIST / TRACK SCANNING
-// // ============================================================
+        entryCount = 0;
 
-// static bool isMp3(const String& name) {
-//     String lower = name;
-//     lower.toLowerCase();
-//     return lower.endsWith(".mp3");
-// }
-// static void scanPlaylists() {
+        return;
+    }
 
-//     String names[MAX_PLAYLISTS];
-//     bool   isDir[MAX_PLAYLISTS];
-//     int    count = 0;
+    // Filter out non-MP3 files.
+    // Directories are always kept.
 
-//     if (!sdListDirectory(MUSIC_ROOT, names, isDir, MAX_PLAYLISTS, count)) {
-//         Serial.println("PLAYER: /music not found on SD card");
-//         playlistCount = 0;
-//         return;
-//     }
+    int writeIndex = 0;
 
-//     Serial.printf("PLAYER: /music contains %d entries\n", count);
+    for (int i = 0; i < entryCount; i++) {
 
-//     for (int i = 0; i < count; i++) {
-//         Serial.printf(
-//             "  [%d] %s | %s\n",
-//             i,
-//             names[i].c_str(),
-//             isDir[i] ? "DIRECTORY" : "FILE"
-//         );
-//     }
+        if (
+            entryIsDirectory[i] ||
+            isMP3File(entryNames[i])
+        ) {
 
-//     playlistCount = 0;
+            if (writeIndex != i) {
 
-//     for (int i = 0; i < count && playlistCount < MAX_PLAYLISTS; i++) {
-//         if (isDir[i]) {
-//             names[i].toCharArray(
-//                 playlistNames[playlistCount],
-//                 NAME_LEN
-//             );
+                entryNames[writeIndex] =
+                    entryNames[i];
 
-//             playlistCount++;
-//         }
-//     }
-// }
+                entryIsDirectory[writeIndex] =
+                    entryIsDirectory[i];
+            }
 
-// static void loadPlaylist(int index) {
+            writeIndex++;
+        }
+    }
 
-//     if (index < 0 || index >= playlistCount) return;
+    entryCount = writeIndex;
 
-//     String names[MAX_TRACKS];
-//     bool   isDir[MAX_TRACKS];
-//     int    count = 0;
+    Serial.print(
+        "MP3: loaded "
+    );
 
-//     String path = String(MUSIC_ROOT) + "/" + playlistNames[index];
+    Serial.print(entryCount);
 
-//     sdListDirectory(path.c_str(), names, isDir, MAX_TRACKS, count);
+    Serial.print(
+        " entries from "
+    );
 
-//     trackCount = 0;
+    Serial.println(
+        currentPath
+    );
+}
 
-//     for (int i = 0; i < count && trackCount < MAX_TRACKS; i++) {
-//         if (!isDir[i] && isMp3(names[i])) {
-//             names[i].toCharArray(trackNames[trackCount], NAME_LEN);
-//             trackCount++;
-//         }
-//     }
 
-//     currentPlaylistIndex = index;
-//     currentTrackIndex = -1;
-//     shufflePos = 0;
+// ============================================================
+// ENTER DIRECTORY
+// ============================================================
 
-//     buildShuffleOrder();
-// }
+static void enterDirectory(int index) {
 
+    if (
+        index < 0 ||
+        index >= entryCount ||
+        !entryIsDirectory[index]
+    ) {
+        return;
+    }
 
-// // ============================================================
-// // PLAYBACK CONTROL
-// // ============================================================
+    String newPath =
+        buildEntryPath(index);
 
-// static bool audioPipelineInitialized = false;
+    Serial.print(
+        "MP3: entering "
+    );
 
-// static void initPlayerPipeline() {
+    Serial.println(
+        newPath
+    );
 
-//     if (audioPipelineInitialized) return;
+    currentPath = newPath;
 
-//     getVolumeOut().begin();
+    loadDirectory();
+}
 
-//     Serial.println("[AUDIO HEAP] checking integrity...");
-//     heap_caps_check_integrity_all(true);
 
-//     Serial.printf(
-//         "[AUDIO HEAP] before Decoder | free=%u | largest=%u | min=%u\n",
-//         ESP.getFreeHeap(),
-//         heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),
-//         ESP.getMinFreeHeap()
-//     );
+// ============================================================
+// GO TO PARENT
+// ============================================================
 
-//     Serial.printf(
-//         "[AUDIO HEAP] INTERNAL | free=%u | largest=%u\n",
-//         heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
-//         heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)
-//     );
+// ============================================================
+// GO TO PARENT DIRECTORY
+// ============================================================
 
-//     Serial.printf(
-//         "[AUDIO HEAP] 8BIT | free=%u | largest=%u\n",
-//         heap_caps_get_free_size(MALLOC_CAP_8BIT),
-//         heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)
-//     );
+static void goBackDirectory() {
 
-//     esp_err_t err = esp_bt_controller_mem_release(ESP_BT_MODE_BLE);
-//     Serial.printf("BLE mem release: %s\n", esp_err_to_name(err));
+    if (currentPath == "/music") {
+        returnHome();
+        return;
+    }
 
-//     getPlayerDecoderStream().begin();
+    int slash =
+        currentPath.lastIndexOf('/');
 
-//     audioPipelineInitialized = true;
-// }
+    if (slash <= 0) {
 
-// static void startTrack(int index) {
+        currentPath = "/music";
 
-//     if (index < 0 || index >= trackCount || currentPlaylistIndex < 0) return;
+    } else {
 
-//     if (playerFile) playerFile.close();
+        currentPath =
+            currentPath.substring(
+                0,
+                slash
+            );
+    }
 
-//     String path = String(MUSIC_ROOT) + "/" +
-//                   playlistNames[currentPlaylistIndex] + "/" +
-//                   trackNames[index];
+    loadDirectory();
+}
 
-//     playerFile = SD.open(path.c_str());
+// ============================================================
+// PLAY SELECTED FILE
+// ============================================================
 
-//     if (!playerFile) {
+static void playSelected() {
 
-//         Serial.print("PLAYER: could not open ");
-//         Serial.println(path);
+    if (
+        selectedEntry < 0 ||
+        selectedEntry >= entryCount
+    ) {
+        return;
+    }
 
-//         consecutiveOpenFailures++;
+    // Directory → enter it.
 
-//         if (consecutiveOpenFailures >= trackCount) {
-//             Serial.println("PLAYER: no playable files in this playlist");
-//             stopPlayback();
-//             consecutiveOpenFailures = 0;
-//             return;
-//         }
+    if (entryIsDirectory[selectedEntry]) {
 
-//         currentTrackIndex = index;
-//         goToNextIndex();
-//         return;
-//     }
+        enterDirectory(
+            selectedEntry
+        );
 
-//     consecutiveOpenFailures = 0;
-//     currentTrackIndex = index;
-//     baseSampleRate = 0;
+        return;
+    }
 
-    
-    
-//     printAudioHeap("before Bluetooth");
+    String name =
+        entryNames[selectedEntry];
 
-//     initAudio();
+    if (!isMP3File(name)) {
+        return;
+    }
 
-//     printAudioHeap("after Bluetooth");
+    String path =
+        buildEntryPath(selectedEntry);
 
-//     initPlayerPipeline();
+    Serial.println();
+    Serial.println(
+        "=============================="
+    );
 
-//     printAudioHeap("after getVolume and Decoder");
+    Serial.print(
+        "MP3 PLAYER: "
+    );
 
-//     trackStartMillis = millis();
-//     pausedAccumMillis = 0;
-//     playbackState = STATE_PLAYING;
+    Serial.println(
+        path
+    );
 
-//     applyVolume();
-//     resetScrollState();
+    Serial.println(
+        "=============================="
+    );
 
-//     Serial.print("PLAYER: playing ");
-//     Serial.println(path);
-// }
+    // Initialize Bluetooth only when
+    // the user actually starts music.
 
-// static void stopPlayback() {
-//     if (playerFile) playerFile.close();
-//     playbackState = STATE_STOPPED;
-// }
+    if (!playerInitialized) {
 
-// static void pausePlayback() {
-//     if (playbackState != STATE_PLAYING) return;
-//     playbackState = STATE_PAUSED;
-//     pauseStartMillis = millis();
-// }
+        Serial.println(
+            "MP3: initializing audio..."
+        );
 
-// static void resumePlayback() {
-//     if (playbackState != STATE_PAUSED) return;
-//     pausedAccumMillis += millis() - pauseStartMillis;
-//     playbackState = STATE_PLAYING;
-// }
+        if (!initAudio()) {
 
-// static void goToNextIndex() {
+            Serial.println(
+                "MP3: audio initialization failed"
+            );
 
-//     if (trackCount == 0) { stopPlayback(); return; }
+            showMessage(
+                "AUDIO ERROR",
+                "Bluetooth failed",
+                1200
+            );
 
-//     if (shuffleEnabled) {
+            return;
+        }
 
-//         shufflePos++;
+        playerInitialized = true;
+    }
 
-//         if (shufflePos >= trackCount) {
-//             if (repeatMode == REPEAT_ALL) {
-//                 shufflePos = 0;
-//                 buildShuffleOrder();
-//             } else {
-//                 stopPlayback();
-//                 return;
-//             }
-//         }
+    if (!audioPlay(path.c_str())) {
 
-//         startTrack(shuffleOrder[shufflePos]);
+        Serial.println(
+            "MP3: playback failed"
+        );
 
-//     } else {
+        showMessage(
+            "PLAY ERROR",
+            "Could not play file",
+            1200
+        );
 
-//         int next = currentTrackIndex + 1;
+        return;
+    }
 
-//         if (next >= trackCount) {
-//             if (repeatMode == REPEAT_ALL) {
-//                 next = 0;
-//             } else {
-//                 stopPlayback();
-//                 return;
-//             }
-//         }
+    currentSong =
+        name;
 
-//         startTrack(next);
-//     }
-// }
+    currentSongPath =
+        path;
 
-// static void goToPrevIndex() {
+    currentScreen =
+        MP3_NOW_PLAYING;
+}
 
-//     if (trackCount == 0) { stopPlayback(); return; }
 
-//     if (shuffleEnabled) {
+// ============================================================
+// DRAW BROWSER
+// ============================================================
 
-//         shufflePos--;
+static void drawBrowser() {
 
-//         if (shufflePos < 0) {
-//             shufflePos = (repeatMode == REPEAT_ALL) ? trackCount - 1 : 0;
-//         }
+    display.clearDisplay();
 
-//         startTrack(shuffleOrder[shufflePos]);
+    drawHeader(
+        "MUSIC"
+    );
 
-//     } else {
+    if (entryCount == 0) {
 
-//         int prev = currentTrackIndex - 1;
+        printCentered(
+            "No MP3 files",
+            28
+        );
 
-//         if (prev < 0) {
-//             prev = (repeatMode == REPEAT_ALL) ? trackCount - 1 : 0;
-//         }
+        printCentered(
+            "in /music",
+            40
+        );
 
-//         startTrack(prev);
-//     }
-// }
+        display.display();
 
-// static void playRandomAcrossLibrary() {
+        return;
+    }
 
-//     if (playlistCount == 0) return;
+    int visibleEnd =
+        scrollOffset +
+        MP3_VISIBLE_ENTRIES;
 
-//     int randomPlaylist = random(0, playlistCount);
-//     loadPlaylist(randomPlaylist);
+    if (visibleEnd > entryCount) {
+        visibleEnd = entryCount;
+    }
 
-//     if (trackCount == 0) return;
+    for (
+        int i = scrollOffset;
+        i < visibleEnd;
+        i++
+    ) {
 
-//     int randomTrack = random(0, trackCount);
-//     shufflePos = randomTrack;
+        int row =
+            i - scrollOffset;
 
-//     startTrack(randomTrack);
-// }
+        int y =
+            13 + row * 10;
 
-// static void playNext() {
-//     if (repeatMode == REPEAT_ONE) { startTrack(currentTrackIndex); return; }
-//     if (shuffleAllEnabled) { playRandomAcrossLibrary(); return; }
-//     goToNextIndex();
-// }
+        display.setCursor(
+            0,
+            y
+        );
 
-// static void playPrevious() {
+        // Selection marker.
 
-//     if (trackCount == 0) return;
+        if (i == selectedEntry) {
+            display.print(">");
+        } else {
+            display.print(" ");
+        }
 
-//     // A few seconds into the track: restart it instead of jumping back -
-//     // matches how most hardware MP3 players behave.
-//     if (getElapsedSeconds() > 3) {
-//         startTrack(currentTrackIndex);
-//         return;
-//     }
+        // Directory marker.
 
-//     if (shuffleAllEnabled) { playRandomAcrossLibrary(); return; }
+        if (entryIsDirectory[i]) {
+            display.print("[");
+        } else {
+            display.print(" ");
+        }
 
-//     goToPrevIndex();
-// }
+        String name =
+            entryNames[i];
 
-// static void seekBy(int deltaSeconds) {
+        // Fit the OLED width.
 
-//     if (!playerFile || playbackState == STATE_STOPPED) return;
+        if (name.length() > 18) {
 
-//     long bytesPerSecond = (ASSUMED_BITRATE_KBPS * 1000L) / 8L;
-//     long deltaBytes = (long)deltaSeconds * bytesPerSecond;
+            name =
+                name.substring(
+                    0,
+                    18
+                );
+        }
 
-//     long newPos = (long)playerFile.position() + deltaBytes;
-//     newPos = constrain(newPos, 0L, (long)playerFile.size());
+        display.print(
+            name
+        );
 
-//     playerFile.seek(newPos);
+        if (entryIsDirectory[i]) {
+            display.print("]");
+        }
+    }
 
-//     unsigned long newElapsedMs =
-//         (unsigned long)((float)newPos / (float)bytesPerSecond * 1000.0f);
+    display.display();
+}
 
-//     trackStartMillis = millis() - (newElapsedMs / speedMultiplier);
-//     pausedAccumMillis = 0;
 
-//     // The Helix decoder re-syncs at the next valid MP3 frame header, so a
-//     // brief click or gap right after seeking is normal and expected -
-//     // this isn't sample-accurate seeking, just a close approximation.
-// }
+// ============================================================
+// DRAW NOW PLAYING
+// ============================================================
 
+static void drawNowPlaying() {
 
-// // ============================================================
-// // SHUFFLE
-// // ============================================================
+    display.clearDisplay();
 
-// static void buildShuffleOrder() {
+    drawHeader(
+        "NOW PLAYING"
+    );
 
-//     for (int i = 0; i < trackCount; i++) shuffleOrder[i] = i;
+    String name =
+        currentSong;
 
-//     for (int i = trackCount - 1; i > 0; i--) {
-//         int j = random(0, i + 1);
-//         int tmp = shuffleOrder[i];
-//         shuffleOrder[i] = shuffleOrder[j];
-//         shuffleOrder[j] = tmp;
-//     }
-// }
+    if (name.length() > 20) {
 
-// static void toggleShuffle() {
+        name =
+            name.substring(
+                0,
+                20
+            );
+    }
 
-//     shuffleEnabled = !shuffleEnabled;
+    printCentered(
+        name,
+        25
+    );
 
-//     if (shuffleEnabled) {
+    printCentered(
+        "PLAYING",
+        39
+    );
 
-//         buildShuffleOrder();
+    printCentered(
+        "* BACK / STOP",
+        53
+    );
 
-//         // Line up shufflePos with whatever is currently playing so
-//         // playback continues smoothly instead of jumping tracks.
-//         for (int i = 0; i < trackCount; i++) {
-//             if (shuffleOrder[i] == currentTrackIndex) {
-//                 shufflePos = i;
-//                 break;
-//             }
-//         }
-//     }
-// }
+    display.display();
+}
 
 
-// // ============================================================
-// // VOLUME
-// // ============================================================
+// ============================================================
+// MOVE SELECTION
+// ============================================================
 
-// static void applyVolume() {
-//     // VolumeStream applies a software gain before audio reaches the
-//     // Bluetooth A2DP output. If your AudioTools version names this
-//     // method differently, adjust here.
-//     getVolumeOut().setVolume(muted ? 0.0f : volumeLevel);
-// }
+static void moveSelection(int direction) {
 
-// static void volumeUp() {
-//     muted = false;
-//     volumeLevel = min(1.0f, volumeLevel + VOLUME_STEP);
-//     applyVolume();
-// }
+    if (entryCount <= 0) {
+        return;
+    }
 
-// static void volumeDown() {
-//     muted = false;
-//     volumeLevel = max(0.0f, volumeLevel - VOLUME_STEP);
-//     applyVolume();
-// }
+    selectedEntry +=
+        direction;
 
-// static void toggleMute() {
-//     muted = !muted;
-//     applyVolume();
-// }
+    if (selectedEntry < 0) {
 
+        selectedEntry =
+            entryCount - 1;
 
-// // ============================================================
-// // SPEED (1x / 2x)
-// // ============================================================
+    } else if (
+        selectedEntry >= entryCount
+    ) {
 
-// static void captureBaseSampleRateIfNeeded() {
+        selectedEntry = 0;
+    }
 
-//     if (baseSampleRate != 0) return;
+    // Scroll down.
 
-//     AudioInfo info = getPlayerDecoderStream().audioInfo();
+    if (
+        selectedEntry >=
+        scrollOffset +
+        MP3_VISIBLE_ENTRIES
+    ) {
 
-//     if (info.sample_rate > 0) {
-//         baseSampleRate = info.sample_rate;
-//         applySpeed();
-//     }
-// }
+        scrollOffset =
+            selectedEntry -
+            MP3_VISIBLE_ENTRIES +
+            1;
+    }
 
-// static void applySpeed() {
+    // Scroll up.
 
-//     if (baseSampleRate == 0) return;
+    if (
+        selectedEntry <
+        scrollOffset
+    ) {
 
-//     // Cheap "2x" trick: report a higher sample rate to the output than
-//     // the file actually decodes at, so it plays back faster (and higher
-//     // pitched). A real time-stretch algorithm would sound better but is
-//     // too CPU-heavy for this chip - this is the common low-resource
-//     // approach and is good enough for a quick-listen speed button.
-//     AudioInfo info = getPlayerDecoderStream().audioInfo();
-//     info.sample_rate = baseSampleRate * speedMultiplier;
-//     getVolumeOut().setAudioInfo(info);
-// }
+        scrollOffset =
+            selectedEntry;
+    }
+}
 
-// static void toggleSpeed() {
-//     speedMultiplier = (speedMultiplier == 1) ? 2 : 1;
-//     applySpeed();
-// }
 
+// ============================================================
+// BROWSER INPUT
+// ============================================================
 
-// // ============================================================
-// // ELAPSED / DURATION
-// // ============================================================
+static void handleBrowserInput() {
 
-// static unsigned long getElapsedSeconds() {
+    // --------------------------------------------------------
+    // JOYSTICK
+    // --------------------------------------------------------
 
-//     if (playbackState == STATE_STOPPED) return 0;
+    int vertical =
+        joyVertical(
+            MP3_JOY_REPEAT
+        );
 
-//     unsigned long now = (playbackState == STATE_PAUSED) ? pauseStartMillis : millis();
-//     unsigned long elapsedMs = now - trackStartMillis - pausedAccumMillis;
+    if (vertical != 0) {
 
-//     return (elapsedMs * speedMultiplier) / 1000;
-// }
+        moveSelection(
+            vertical
+        );
 
-// static unsigned long getEstimatedDurationSeconds() {
+        return;
+    }
 
-//     if (!playerFile) return 0;
+    // --------------------------------------------------------
+    // KEYPAD
+    // --------------------------------------------------------
 
-//     unsigned long bytesPerSecond = (ASSUMED_BITRATE_KBPS * 1000UL) / 8UL;
-//     if (bytesPerSecond == 0) return 0;
+    char key =
+        getKey();
 
-//     // Estimated from file size assuming a constant bitrate. True MP3
-//     // duration needs the Xing/VBRI header or a full frame scan, which is
-//     // more than an on-device progress bar needs.
-//     return playerFile.size() / bytesPerSecond;
-// }
+    if (!key) {
+        return;
+    }
 
-// static String formatTime(unsigned long totalSeconds) {
+    switch (key) {
 
-//     unsigned long m = totalSeconds / 60;
-//     unsigned long s = totalSeconds % 60;
+        // SELECT
+        case 'D':
 
-//     String out = String(m) + ":";
-//     if (s < 10) out += "0";
-//     out += String(s);
+            playSelected();
 
-//     return out;
-// }
+            break;
 
+        // BACK
+        case '*':
 
-// // ============================================================
-// // SCROLLING TRACK TITLE
-// // ============================================================
+            goBackDirectory();
 
-// static void resetScrollState() {
-//     scrollOffset = 0;
-//     lastScrollMillis = millis();
-// }
+            break;
 
-// static void updateScrollState() {
-//     if (millis() - lastScrollMillis < SCROLL_INTERVAL_MS) return;
-//     lastScrollMillis = millis();
-//     scrollOffset++;
-// }
+        default:
+            break;
+    }
+}
 
-// static String getScrolledTrackName() {
 
-//     if (currentTrackIndex < 0) return "";
+// ============================================================
+// NOW PLAYING INPUT
+// ============================================================
 
-//     String name = String(trackNames[currentTrackIndex]);
+static void handleNowPlayingInput() {
 
-//     int16_t x1, y1;
-//     uint16_t w, h;
+    // Keep feeding the audio pipeline.
 
-//     display.setTextSize(1);
-//     display.getTextBounds(name, 0, 0, &x1, &y1, &w, &h);
+    audioUpdate();
 
-//     if (w <= (uint16_t)(SCREEN_WIDTH - 4)) {
-//         return name;
-//     }
+    char key =
+        getKey();
 
-//     String loop = name + "   /// ";
-//     int len = loop.length();
-//     int start = scrollOffset % len;
+    if (!key) {
+        return;
+    }
 
-//     String doubled = loop + loop;
-//     return doubled.substring(start, start + 20);
-// }
+    switch (key) {
 
+        // ----------------------------------------------------
+        // D = STOP + RETURN TO BROWSER
+        // ----------------------------------------------------
 
-// // ============================================================
-// // DRAWING
-// // ============================================================
+        case 'D':
 
-// static void drawListWindow(const char list[][NAME_LEN], int count, int cursor) {
+            audioStop();
 
-//     const int rowHeight = 10;
-//     const int startY = 12;
+            currentScreen =
+                MP3_BROWSER;
 
-//     int firstVisible = cursor - (LIST_VISIBLE_ROWS / 2);
-//     if (firstVisible < 0) firstVisible = 0;
-//     if (firstVisible > count - LIST_VISIBLE_ROWS)
-//         firstVisible = max(0, count - LIST_VISIBLE_ROWS);
+            break;
 
-//     for (int row = 0; row < LIST_VISIBLE_ROWS; row++) {
+        // ----------------------------------------------------
+        // * = STOP + RETURN TO BROWSER
+        // ----------------------------------------------------
 
-//         int idx = firstVisible + row;
-//         if (idx >= count) break;
+        case '*':
 
-//         int y = startY + row * rowHeight;
+            audioStop();
 
-//         if (idx == cursor) {
-//             display.fillRect(0, y - 1, SCREEN_WIDTH, rowHeight, SSD1306_WHITE);
-//             display.setTextColor(SSD1306_BLACK);
-//         } else {
-//             display.setTextColor(SSD1306_WHITE);
-//         }
+            currentScreen =
+                MP3_BROWSER;
 
-//         display.setCursor(2, y);
-//         display.print(list[idx]);
-//     }
+            break;
 
-//     display.setTextColor(SSD1306_WHITE);
-// }
+        default:
+            break;
+    }
+}
 
-// static void drawPlaylistMenu() {
 
-//     display.clearDisplay();
-//     drawHeader("MUSIC");
+// ============================================================
+// INITIALIZATION
+// ============================================================
 
-//     if (playlistCount == 0) {
-//         printCentered("No folders found", 28);
-//         printCentered("Add some in /music", 40);
-//     } else {
-//         drawListWindow(playlistNames, playlistCount, cursorPlaylist);
-//     }
+void initMP3Player() {
 
-//     display.display();
-// }
+    currentScreen =
+        MP3_BROWSER;
 
-// static void drawTrackMenu() {
+    currentPath =
+        "/music";
 
-//     display.clearDisplay();
-//     drawHeader(currentPlaylistIndex >= 0 ? playlistNames[currentPlaylistIndex] : "TRACKS");
+    selectedEntry =
+        0;
 
-//     if (trackCount == 0) {
-//         printCentered("No MP3 files here", 30);
-//     } else {
-//         drawListWindow(trackNames, trackCount, cursorTrack);
-//     }
+    scrollOffset =
+        0;
 
-//     display.display();
-// }
+    currentSong =
+        "";
 
-// static void drawVolumeBar(int x, int y, int w, int h) {
+    currentSongPath =
+        "";
 
-//     display.drawRect(x, y, w, h, SSD1306_WHITE);
+    loadDirectory();
 
-//     int fillW = (int)((muted ? 0.0f : volumeLevel) * (w - 2));
-//     if (fillW > 0) display.fillRect(x + 1, y + 1, fillW, h - 2, SSD1306_WHITE);
-// }
+    Serial.println(
+        "MP3 PLAYER: initialized"
+    );
+}
 
-// static void drawNowPlaying() {
 
-//     display.clearDisplay();
+// ============================================================
+// MAIN MP3 PLAYER HANDLER
+// ============================================================
 
-//     const char* header = shuffleAllEnabled
-//         ? "SHUFFLE ALL"
-//         : (currentPlaylistIndex >= 0 ? playlistNames[currentPlaylistIndex] : "NOW PLAYING");
+void handleMP3Player() {
 
-//     drawHeader(header);
+    // Audio MUST continue updating while
+    // the player is active.
 
-//     display.setTextSize(1);
-//     display.setCursor(0, 12);
-//     display.print(getScrolledTrackName());
+    if (
+        currentScreen ==
+        MP3_NOW_PLAYING
+    ) {
 
-//     // Progress bar.
-//     const int barX = 2, barY = 26, barW = SCREEN_WIDTH - 4, barH = 6;
-//     display.drawRect(barX, barY, barW, barH, SSD1306_WHITE);
+        handleNowPlayingInput();
 
-//     unsigned long elapsed = getElapsedSeconds();
-//     unsigned long total = getEstimatedDurationSeconds();
+        drawNowPlaying();
 
-//     int fillW = 0;
-//     if (total > 0) {
-//         fillW = (int)((float)elapsed / (float)total * (barW - 2));
-//         fillW = constrain(fillW, 0, barW - 2);
-//     }
-//     if (fillW > 0) display.fillRect(barX + 1, barY + 1, fillW, barH - 2, SSD1306_WHITE);
+        return;
+    }
 
-//     display.setCursor(0, 36);
-//     display.print(formatTime(elapsed));
+    // Browser.
 
-//     display.setCursor(SCREEN_WIDTH - 28, 36);
-//     display.print(formatTime(total));
+    handleBrowserInput();
 
-//     // Status row.
-//     display.setCursor(0, 50);
-//     if (playbackState == STATE_PLAYING) display.print("> PLAY");
-//     else if (playbackState == STATE_PAUSED) display.print("|| PAUSE");
-//     else display.print("[] STOP");
+    drawBrowser();
+}
 
-//     display.setCursor(0, 58);
+void enterMP3Player() {
 
-//     switch (repeatMode) {
-//         case REPEAT_ONE: display.print("RPT:1 "); break;
-//         case REPEAT_ALL: display.print("RPT:A "); break;
-//         default:         display.print("RPT:- "); break;
-//     }
+    stopWiFi();
 
-//     if (shuffleAllEnabled)   display.print("SHUF:ALL");
-//     else if (shuffleEnabled) display.print("SHUF:ON");
-//     else                     display.print("SHUF:-");
+    initMP3Player();
 
-//     display.setCursor(SCREEN_WIDTH - 20, 50);
-//     display.print(speedMultiplier == 2 ? "2x" : "1x");
-
-//     drawVolumeBar(SCREEN_WIDTH - 24, 58, 22, 6);
-
-//     display.display();
-// }
-
-
-// // ============================================================
-// // INPUT HANDLING
-// // ============================================================
-
-// static void handlePlaylistMenuInput(PlayerAction action) {
-
-//     if (playlistCount == 0 && action != PLAYER_NAV_BACK) return;
-
-//     switch (action) {
-
-//         case PLAYER_NAV_UP:
-//             cursorPlaylist = (cursorPlaylist - 1 + playlistCount) % playlistCount;
-//             break;
-
-//         case PLAYER_NAV_DOWN:
-//             cursorPlaylist = (cursorPlaylist + 1) % playlistCount;
-//             break;
-
-//         case PLAYER_NAV_SELECT:
-//             loadPlaylist(cursorPlaylist);
-//             cursorTrack = 0;
-//             currentScreen = SCREEN_TRACK_MENU;
-//             break;
-
-//         case PLAYER_SHUFFLE_ALL_TOGGLE:
-//             shuffleAllEnabled = true;
-//             playRandomAcrossLibrary();
-//             if (trackCount > 0) currentScreen = SCREEN_NOW_PLAYING;
-//             break;
-
-//         default:
-//             break;
-//     }
-// }
-
-// static void handleTrackMenuInput(PlayerAction action) {
-
-//     switch (action) {
-
-//         case PLAYER_NAV_UP:
-//             if (trackCount > 0) cursorTrack = (cursorTrack - 1 + trackCount) % trackCount;
-//             break;
-
-//         case PLAYER_NAV_DOWN:
-//             if (trackCount > 0) cursorTrack = (cursorTrack + 1) % trackCount;
-//             break;
-
-//         case PLAYER_NAV_SELECT:
-//             if (trackCount > 0) {
-//                 shufflePos = cursorTrack;
-//                 startTrack(cursorTrack);
-//                 currentScreen = SCREEN_NOW_PLAYING;
-//             }
-//             break;
-
-//         case PLAYER_NAV_BACK:
-//             currentScreen = SCREEN_PLAYLIST_MENU;
-//             break;
-
-//         default:
-//             break;
-//     }
-// }
-
-// static void handleNowPlayingInput(PlayerAction action) {
-
-//     switch (action) {
-
-//         case PLAYER_PLAY_PAUSE:
-//             if (playbackState == STATE_PLAYING) pausePlayback();
-//             else if (playbackState == STATE_PAUSED) resumePlayback();
-//             else if (trackCount > 0) startTrack(currentTrackIndex < 0 ? 0 : currentTrackIndex);
-//             break;
-
-//         case PLAYER_STOP:
-//             stopPlayback();
-//             break;
-
-//         case PLAYER_NEXT:
-//             playNext();
-//             break;
-
-//         case PLAYER_PREV:
-//             playPrevious();
-//             break;
-
-//         case PLAYER_SEEK_FORWARD:
-//             seekBy(10);
-//             break;
-
-//         case PLAYER_SEEK_BACKWARD:
-//             seekBy(-10);
-//             break;
-
-//         case PLAYER_VOLUME_UP:
-//             volumeUp();
-//             break;
-
-//         case PLAYER_VOLUME_DOWN:
-//             volumeDown();
-//             break;
-
-//         case PLAYER_MUTE_TOGGLE:
-//             toggleMute();
-//             break;
-
-//         case PLAYER_SPEED_TOGGLE:
-//             toggleSpeed();
-//             break;
-
-//         case PLAYER_REPEAT_TOGGLE:
-//             repeatMode = (RepeatMode)((repeatMode + 1) % 3);
-//             break;
-
-//         case PLAYER_SHUFFLE_TOGGLE:
-//             toggleShuffle();
-//             break;
-
-//         case PLAYER_SHUFFLE_ALL_TOGGLE:
-//             shuffleAllEnabled = !shuffleAllEnabled;
-//             break;
-
-//         case PLAYER_NAV_BACK:
-//             currentScreen = SCREEN_TRACK_MENU;
-//             break;
-
-//         default:
-//             break;
-//     }
-// }
-
-
-// // ============================================================
-// // PUBLIC API
-// // ============================================================
-
-// void mp3PlayerInit() {
-
-//     printAudioHeap("before Bluetooth");
-//     initAudio();
-//     printAudioHeap("after Bluetooth");
-
-//     randomSeed(micros());
-
-//     scanPlaylists();
-
-//     currentScreen = SCREEN_PLAYLIST_MENU;
-//     cursorPlaylist = 0;
-//     cursorTrack = 0;
-//     playbackState = STATE_STOPPED;
-// }
-
-// void mp3PlayerEnterMenu() {
-//     scanPlaylists();
-//     cursorPlaylist = 0;
-//     currentScreen = SCREEN_PLAYLIST_MENU;
-// }
-
-// void mp3PlayerUpdate() {
-
-//     if (playbackState != STATE_PLAYING) return;
-
-//     captureBaseSampleRateIfNeeded();
-
-//     if (!getPlayerCopier().copy()) {
-//         // Reached the end of the current file.
-//         playNext();
-//     }
-
-//     if (currentScreen == SCREEN_NOW_PLAYING) {
-//         updateScrollState();
-//     }
-// }
-
-// void mp3PlayerDraw() {
-//     switch (currentScreen) {
-//         case SCREEN_PLAYLIST_MENU: drawPlaylistMenu(); break;
-//         case SCREEN_TRACK_MENU:    drawTrackMenu();    break;
-//         case SCREEN_NOW_PLAYING:   drawNowPlaying();   break;
-//     }
-// }
-
-// bool mp3PlayerHandleInput(PlayerAction action) {
-
-//     if (currentScreen == SCREEN_PLAYLIST_MENU &&
-//         action == PLAYER_NAV_BACK) {
-
-//         return true; // tell app navigation: exit MP3 player
-//     }
-
-//     switch (currentScreen) {
-//         case SCREEN_PLAYLIST_MENU:
-//             handlePlaylistMenuInput(action);
-//             break;
-
-//         case SCREEN_TRACK_MENU:
-//             handleTrackMenuInput(action);
-//             break;
-
-//         case SCREEN_NOW_PLAYING:
-//             handleNowPlayingInput(action);
-//             break;
-//     }
-
-//     return false;
-// }
-
-// bool mp3PlayerIsActive() {
-//     return playbackState == STATE_PLAYING;
-// }
-
-// void handleMP3Player() {
-
-//     static bool initialized = false;
-
-//     if (!initialized) {
-//         mp3PlayerInit();
-//         initialized = true;
-//     }
-
-//     PlayerAction action;
-//     bool hasAction = false;
-
-//     // ========================================================
-//     // KEYPAD
-//     // ========================================================
-
-//     char key = getKey();
-
-    
-
-//     switch (key) {
-
-//         case 'D':
-//             // SELECT in menus, PLAY/PAUSE while playing
-//             action = (currentScreen == SCREEN_NOW_PLAYING)
-//                    ? PLAYER_PLAY_PAUSE
-//                    : PLAYER_NAV_SELECT;
-//             hasAction = true;
-//             break;
-
-//         case '*':
-//             action = PLAYER_NAV_BACK;
-//             hasAction = true;
-//             break;
-
-//         case '#':
-//             action = PLAYER_STOP;
-//             hasAction = true;
-//             break;
-
-//         case '6':
-//             action = PLAYER_NEXT;
-//             hasAction = true;
-//             break;
-
-//         case '4':
-//             action = PLAYER_PREV;
-//             hasAction = true;
-//             break;
-
-//         case '3':
-//             action = PLAYER_SEEK_FORWARD;
-//             hasAction = true;
-//             break;
-
-//         case '1':
-//             action = PLAYER_SEEK_BACKWARD;
-//             hasAction = true;
-//             break;
-
-//         case 'A':
-//             action = PLAYER_VOLUME_UP;
-//             hasAction = true;
-//             break;
-
-//         case 'C':
-//             action = PLAYER_VOLUME_DOWN;
-//             hasAction = true;
-//             break;
-
-//         case 'B':
-//             action = PLAYER_MUTE_TOGGLE;
-//             hasAction = true;
-//             break;
-
-//         case '5':
-//             action = PLAYER_SPEED_TOGGLE;
-//             hasAction = true;
-//             break;
-
-//         case '0':
-//             action = PLAYER_REPEAT_TOGGLE;
-//             hasAction = true;
-//             break;
-
-//         case '7':
-//             action = PLAYER_SHUFFLE_TOGGLE;
-//             hasAction = true;
-//             break;
-
-//         case '9':
-//             action = PLAYER_SHUFFLE_ALL_TOGGLE;
-//             hasAction = true;
-//             break;
-
-//         case '2':
-//             action = PLAYER_NAV_UP;
-//             hasAction = true;
-//             break;
-
-//         case '8':
-//             action = PLAYER_NAV_DOWN;
-//             hasAction = true;
-//             break;
-//     }
-
-//     // ========================================================
-//     // JOYSTICK
-//     // ========================================================
-
-//     if (!hasAction) {
-
-//         int vertical = joyVertical(180);
-
-//         if (vertical < 0) {
-//             action = PLAYER_NAV_UP;
-//             hasAction = true;
-//         }
-//         else if (vertical > 0) {
-//             action = PLAYER_NAV_DOWN;
-//             hasAction = true;
-//         }
-//         else {
-
-//             int horizontal = joyHorizontal(550);
-
-//             if (horizontal < 0) {
-//                 action = PLAYER_PREV;
-//                 hasAction = true;
-//             }
-//             else if (horizontal > 0) {
-//                 action = PLAYER_NEXT;
-//                 hasAction = true;
-//             }
-//         }
-//     }
-
-//     // ========================================================
-//     // PROCESS INPUT
-//     // ========================================================
-
-//     if (hasAction) {
-//         if (mp3PlayerHandleInput(action)) {
-//             returnHome();
-//             return;
-//         }
-//     }
-
-
-//     // ========================================================
-//     // KEEP AUDIO RUNNING
-//     // ========================================================
-
-//     mp3PlayerUpdate();
-
-//     // ========================================================
-//     // DRAW CURRENT SCREEN
-//     // ========================================================
-
-//     mp3PlayerDraw();
-// }
+    currentApp = APP_MP3PLAYER;
+}

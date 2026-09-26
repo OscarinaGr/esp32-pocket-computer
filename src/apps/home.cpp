@@ -7,6 +7,8 @@
 #include "hardware/joystick.h"
 #include "hardware/keypad.h"
 
+#include "mp3_player.h"
+
 // ============================================================
 // HOME MENU (paged)
 // ============================================================
@@ -274,7 +276,7 @@ void handleHome() {
           break;
 
         case 1:
-          currentApp = APP_MP3PLAYER;
+          enterMP3Player();
           break;
       }
     }
