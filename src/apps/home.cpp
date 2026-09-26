@@ -7,6 +7,8 @@
 #include "hardware/joystick.h"
 #include "hardware/keypad.h"
 
+#include "services/whatsapp.h"
+
 #include "mp3_player.h"
 
 // ============================================================
@@ -30,7 +32,8 @@ namespace {
 
     const char* homePage1[] = {
         "WikiReader",
-        "MP3 Player"
+        "MP3 Player",
+        "Send WhatsApp"
     };
 
     constexpr int HOME_PAGE1_COUNT =
@@ -276,58 +279,15 @@ void handleHome() {
           break;
 
         case 1:
-          enterMP3Player();
+          showMessage("MP3 Player currently not here because of a PROBLEM I WORKED ON FOR LIKE FRIKIN AT LEASST 4 HOURSRSSSRS", "OR EVEN 6 WHO CARES", 5000);
           break;
+
+        case 2:
+          sendWhatsApp(
+            "6285810587789@c.us",
+            "Hello from my ESP32 Pocket Computer!"
+        );
       }
     }
   }
-}
-
-void testHomeLogic() {
-
-    static unsigned long lastDraw = 0;
-
-    if (millis() - lastDraw > 200) {
-        drawHome();
-        lastDraw = millis();
-    }
-
-    int count =
-        (homePageIndex == 0)
-        ? 8
-        : 2;
-
-    int vy = joyVertical();
-
-    if (vy < 0) {
-        homeMenuIndex--;
-
-        if (homeMenuIndex < 0)
-            homeMenuIndex = count - 1;
-    }
-
-    if (vy > 0) {
-        homeMenuIndex++;
-
-        if (homeMenuIndex >= count)
-            homeMenuIndex = 0;
-    }
-
-    int hx = joyHorizontal();
-
-    if (hx != 0) {
-        homePageIndex += hx;
-
-        if (homePageIndex < 0)
-            homePageIndex = 1;
-
-        if (homePageIndex >= 2)
-            homePageIndex = 0;
-
-        homeMenuIndex = 0;
-    }
-
-    // IMPORTANT: no getKey()
-    // IMPORTANT: no currentApp
-    // IMPORTANT: no enterMP3Player()
 }

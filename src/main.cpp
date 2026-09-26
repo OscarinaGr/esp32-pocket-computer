@@ -4,6 +4,7 @@
 #include "config.h"
 
 #include "core/app_state.h"
+#include "services/wifi.h"
 
 #include "hardware/hardware.h"
 
@@ -31,6 +32,7 @@ void setup() {
     // --------------------------------------------------------
 
     initHardware();
+    initWiFi();
 
     // --------------------------------------------------------
     // SD filesystem
