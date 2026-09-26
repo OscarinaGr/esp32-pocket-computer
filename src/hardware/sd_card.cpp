@@ -270,3 +270,20 @@ bool sdListDirectory(
 
     return true;
 }
+
+File sdOpenFile(const char* path) {
+
+    if (!isSDReady()) {
+        Serial.println("SD: card not ready");
+        return File();
+    }
+
+    File file = SD.open(path, FILE_READ);
+
+    if (!file) {
+        Serial.print("SD: failed to open ");
+        Serial.println(path);
+    }
+
+    return file;
+}

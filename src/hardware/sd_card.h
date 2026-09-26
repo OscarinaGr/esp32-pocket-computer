@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include <SD.h>
 
 void initSD();
 void createDirectories();
@@ -21,3 +22,5 @@ bool sdListDirectory(
     int maxEntries,
     int& count
 );
+
+File sdOpenFile(const char* path);

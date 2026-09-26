@@ -1,4 +1,3 @@
-
 // ============================================================
 // AUDIO SERVICE
 // ============================================================
@@ -11,22 +10,16 @@
 
 #include "AudioTools.h"
 #include "AudioTools/Communication/A2DPStream.h"
+#include "AudioTools/AudioCodecs/CodecMP3Helix.h"
 
 // ============================================================
-// AUDIO OBJECTS
+// BLUETOOTH AUDIO OBJECT
 // ============================================================
-
-// IMPORTANT:
-// Keep A2DPStream global because it is the Bluetooth output object,
-// but DO NOT make MP3DecoderHelix global.
-//
-// MP3DecoderHelix has been observed to crash during ESP32 global
-// initialization, so the MP3 pipeline is owned lazily by mp3_player.cpp.
 
 A2DPStream bluetoothOutput;
 
 // ============================================================
-// ACCESSORS
+// ACCESSOR
 // ============================================================
 
 A2DPStream& getBluetoothOutput() {
@@ -34,10 +27,52 @@ A2DPStream& getBluetoothOutput() {
 }
 
 // ============================================================
-// STATE
+// AUDIO STATE
 // ============================================================
 
 static bool audioReady = false;
+static bool audioPlaying = false;
+
+static File audioFile;
+
+// ============================================================
+// LAZY MP3 DECODER
+// ============================================================
+
+static MP3DecoderHelix& getMP3Decoder() {
+
+    static MP3DecoderHelix decoder;
+
+    return decoder;
+}
+
+// ============================================================
+// DECODER STREAM
+// ============================================================
+
+static EncodedAudioStream& getDecoderStream() {
+
+    static EncodedAudioStream decoderStream(
+        &bluetoothOutput,
+        &getMP3Decoder()
+    );
+
+    return decoderStream;
+}
+
+// ============================================================
+// AUDIO COPIER
+// ============================================================
+
+static StreamCopy& getAudioCopier() {
+
+    static StreamCopy copier(
+        getDecoderStream(),
+        audioFile
+    );
+
+    return copier;
+}
 
 // ============================================================
 // INITIALIZATION
@@ -78,12 +113,6 @@ bool initAudio() {
     config.silence_on_nodata =
         true;
 
-    // Keep automatic reconnect disabled while testing.
-    //
-    // With auto_reconnect enabled, the library may attempt to connect
-    // directly to a previously stored address instead of performing
-    // discovery by device name.
-
     config.auto_reconnect =
         false;
 
@@ -92,6 +121,7 @@ bool initAudio() {
     );
 
     bool started = false;
+
     const int maxAttempts = 3;
 
     for (
@@ -121,7 +151,10 @@ bool initAudio() {
 
             showMessage(
                 "BT RETRY",
-                String("Attempt ") + attempt + "/" + maxAttempts,
+                String("Attempt ") +
+                attempt +
+                "/" +
+                maxAttempts,
                 800
             );
 
@@ -159,4 +192,147 @@ bool initAudio() {
 
 bool isAudioReady() {
     return audioReady;
+}
+
+// ============================================================
+// PLAY MP3
+// ============================================================
+
+bool audioPlay(const char* path) {
+
+    if (!audioReady) {
+
+        Serial.println(
+            "AUDIO: Bluetooth not ready"
+        );
+
+        return false;
+    }
+
+    if (!isSDReady()) {
+
+        Serial.println(
+            "AUDIO: SD not ready"
+        );
+
+        return false;
+    }
+
+    // Stop anything currently playing.
+
+    audioStop();
+
+    Serial.print(
+        "AUDIO: opening "
+    );
+
+    Serial.println(path);
+
+    // IMPORTANT:
+    // SD access goes through our existing SD service.
+
+    audioFile =
+        sdOpenFile(path);
+
+    if (!audioFile) {
+
+        Serial.println(
+            "AUDIO: failed to open MP3"
+        );
+
+        return false;
+    }
+
+    Serial.print(
+        "AUDIO: file size = "
+    );
+
+    Serial.println(
+        audioFile.size()
+    );
+
+    // Start decoder.
+
+    if (!getDecoderStream().begin()) {
+
+        Serial.println(
+            "AUDIO: decoder stream failed"
+        );
+
+        audioFile.close();
+
+        return false;
+    }
+
+    audioPlaying = true;
+
+    Serial.println(
+        "AUDIO: playback started"
+    );
+
+    return true;
+}
+
+// ============================================================
+// UPDATE
+// ============================================================
+
+void audioUpdate() {
+
+    if (!audioPlaying) {
+        return;
+    }
+
+    if (!audioFile) {
+
+        audioPlaying = false;
+
+        return;
+    }
+
+    // Feed MP3 data:
+    //
+    // SD File
+    //    ↓
+    // StreamCopy
+    //    ↓
+    // MP3DecoderHelix
+    //    ↓
+    // Bluetooth A2DP
+    //    ↓
+    // Robot Airbuds T30
+
+    getAudioCopier().copy();
+
+    // Check EOF.
+
+    if (!audioFile.available()) {
+
+        Serial.println(
+            "AUDIO: playback finished"
+        );
+
+        audioStop();
+    }
+}
+
+// ============================================================
+// STOP
+// ============================================================
+
+void audioStop() {
+
+    if (!audioPlaying && !audioFile) {
+        return;
+    }
+
+    audioPlaying = false;
+
+    if (audioFile) {
+        audioFile.close();
+    }
+
+    Serial.println(
+        "AUDIO: playback stopped"
+    );
 }
