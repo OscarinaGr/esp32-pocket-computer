@@ -1,6 +1,8 @@
 #include <Arduino.h>
 
 #include "config.h"
+#include "core/app_state.h"
+
 #include "hardware/hardware.h"
 #include "hardware/display.h"
 #include "hardware/keypad.h"
@@ -383,6 +385,21 @@ void setup() {
 
     // Real hardware initialization.
     initHardware();
+    
+    Serial.println("HOME TEST: before joyVertical");
+    joyVertical();
+    Serial.println("HOME TEST: after joyVertical");
+
+    Serial.println("HOME TEST: before joyHorizontal");
+    joyHorizontal();
+    Serial.println("HOME TEST: after joyHorizontal");
+
+    Serial.println("HOME TEST: before getKey");
+    char testKey = getKey();
+    Serial.print("HOME TEST: after getKey = ");
+    Serial.println(testKey);
+
+    testHomeLogic();
 
     if (!isSDReady()) {
         Serial.println("SD FAILED");

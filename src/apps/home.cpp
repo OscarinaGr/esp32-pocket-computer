@@ -282,3 +282,52 @@ void handleHome() {
     }
   }
 }
+
+void testHomeLogic() {
+
+    static unsigned long lastDraw = 0;
+
+    if (millis() - lastDraw > 200) {
+        drawHome();
+        lastDraw = millis();
+    }
+
+    int count =
+        (homePageIndex == 0)
+        ? 8
+        : 2;
+
+    int vy = joyVertical();
+
+    if (vy < 0) {
+        homeMenuIndex--;
+
+        if (homeMenuIndex < 0)
+            homeMenuIndex = count - 1;
+    }
+
+    if (vy > 0) {
+        homeMenuIndex++;
+
+        if (homeMenuIndex >= count)
+            homeMenuIndex = 0;
+    }
+
+    int hx = joyHorizontal();
+
+    if (hx != 0) {
+        homePageIndex += hx;
+
+        if (homePageIndex < 0)
+            homePageIndex = 1;
+
+        if (homePageIndex >= 2)
+            homePageIndex = 0;
+
+        homeMenuIndex = 0;
+    }
+
+    // IMPORTANT: no getKey()
+    // IMPORTANT: no currentApp
+    // IMPORTANT: no enterMP3Player()
+}
