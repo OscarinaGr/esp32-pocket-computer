@@ -4,6 +4,8 @@
 #include "core/app_state.h"
 #include "hardware/hardware.h"
 
+#include "esp_bt.h"
+
 #include "services/wifi.h"
 
 // App headers
@@ -25,6 +27,8 @@ void setup() {
 
   Serial.begin(115200);
   delay(500);
+
+  esp_bt_controller_mem_release(ESP_BT_MODE_BLE);
 
   Serial.println();
   Serial.println("==============================");

@@ -5,6 +5,8 @@
 
 #include "audio.h"
 
+#include "esp_heap_caps.h"
+
 #include "../config.h"
 #include "../hardware/sd_card.h"
 
@@ -13,6 +15,26 @@
 #include "AudioTools.h"
 #include "AudioTools/Communication/A2DPStream.h"
 #include "AudioTools/AudioCodecs/CodecMP3Helix.h"
+
+namespace {
+    
+    static void printAudioHeap(const char* label) {
+        Serial.printf(
+            "[AUDIO HEAP] %s | free=%u | largest=%u | min=%u\n",
+            label,
+            ESP.getFreeHeap(),
+            heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),
+            ESP.getMinFreeHeap()
+        );
+
+        Serial.printf(
+            "[INTERNAL] free=%u largest=%u\n",
+            heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+            heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)
+        );
+    }
+
+}
 
 // ============================================================
 // AUDIO OBJECT ACCESSORS
@@ -77,80 +99,67 @@ static bool audioPlaying = false;
 // ============================================================
 // INITIALIZATION
 // ============================================================
-
 bool initAudio() {
 
     if (!isSDReady()) {
-
-        Serial.println(
-            "AUDIO: SD not ready"
-        );
-
+        Serial.println("AUDIO: SD not ready");
         return false;
     }
 
-    Serial.println(
-        "Initializing Bluetooth audio..."
-    );
+    AudioToolsLogger.begin(Serial, AudioToolsLogLevel::Info);
 
-    AudioToolsLogger.begin(
-        Serial,
-        AudioToolsLogLevel::Info
-    );
+    // --- 1. Build & prime the decoder FIRST, while heap is least
+    //        fragmented and nothing else is competing for it. ---
+    printAudioHeap("before decoder init");
 
-    A2DPStream& bluetoothOutput =
-        getBluetoothOutput();
-
-    auto config =
-        bluetoothOutput.defaultConfig(
-            TX_MODE
-        );
-
-    config.name =
-        "Robot Airbuds T30";
-
-    config.silence_on_nodata =
-        true;
-
-    config.auto_reconnect =
-        true;
-
-    Serial.println(
-        "Starting A2DP..."
-    );
-
-    bool started =
-        bluetoothOutput.begin(
-            config
-        );
-
-    if (!started) {
-
-        Serial.println(
-            "AUDIO: A2DP initialization failed"
-        );
-
-        return false;
-    }
-
-    Serial.println(
-        "Bluetooth audio ready"
-    );
-
-    // This constructs MP3DecoderHelix and
-    // EncodedAudioStream here, during setup(),
-    // instead of during global initialization.
-    EncodedAudioStream& decoderStream =
-        getDecoderStream();
-
+    EncodedAudioStream& decoderStream = getDecoderStream();
     decoderStream.begin();
-
-    // Make sure the StreamCopy object is also
-    // initialized only after setup() has started.
     getCopier();
 
-    audioReady = true;
+    printAudioHeap("after decoder init");
 
+    // --- 2. THEN bring up Bluetooth. By the time its background
+    //        task starts negotiating AVRCP/SDP channels, the decoder
+    //        allocation is already done and out of the way. ---
+    Serial.println("Initializing Bluetooth audio...");
+
+
+    Serial.printf(
+        "[BT HEAP] internal=%u largest=%u\n",
+        heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+        heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)
+    );
+
+    Serial.printf(
+        "[BT HEAP] 8bit=%u largest=%u\n",
+        heap_caps_get_free_size(MALLOC_CAP_8BIT),
+        heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)
+    );
+
+    Serial.printf(
+        "[BT HEAP] task watermark=%u\n",
+        uxTaskGetStackHighWaterMark(nullptr)
+    );
+
+    A2DPStream& bluetoothOutput = getBluetoothOutput();
+    auto config = bluetoothOutput.defaultConfig(TX_MODE);
+    config.name = "Robot Airbuds T30";
+    config.silence_on_nodata = true;
+    config.auto_reconnect = true;
+
+    Serial.println("Starting A2DP...");
+    bool started = bluetoothOutput.begin(config);
+
+    if (!started) {
+        Serial.println("AUDIO: A2DP initialization failed");
+        return false;
+    }
+
+    printAudioHeap("after Bluetooth");
+
+    Serial.println("Bluetooth audio ready");
+
+    audioReady = true;
     return true;
 }
 

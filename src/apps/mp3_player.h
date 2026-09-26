@@ -60,7 +60,7 @@ void mp3PlayerInit();
 void mp3PlayerEnterMenu();
 void mp3PlayerUpdate();
 void mp3PlayerDraw();
-void mp3PlayerHandleInput(PlayerAction action);
+bool mp3PlayerHandleInput(PlayerAction action);
 bool mp3PlayerIsActive();
 
 void handleMP3Player();

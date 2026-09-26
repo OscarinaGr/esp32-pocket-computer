@@ -27,6 +27,23 @@ void initSD() {
 
     Serial.println("SD OK");
 
+    Serial.printf(
+        "MUSIC ROOT: %s\n",
+        SD.exists("/music") ? "FOUND" : "NOT FOUND"
+    );
+
+    File music = SD.open("/music");
+
+    if (music) {
+        Serial.printf(
+            "OPEN /music: %s\n",
+            music.isDirectory() ? "DIRECTORY" : "NOT DIRECTORY"
+        );
+        music.close();
+    } else {
+        Serial.println("OPEN /music: FAILED");
+    }
+
     createDirectories();
   }
 }
@@ -45,7 +62,10 @@ void createDirectories() {
     SD.mkdir("/games");
 
   if (!SD.exists("/wiki"))
-  SD.mkdir("/wiki");
+    SD.mkdir("/wiki");
+  
+  if(!SD.exists("/music"))
+    SD.mkdir("/music");
 
   if (!SD.exists("/config"))
     SD.mkdir("/config");

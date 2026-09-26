@@ -1,5 +1,8 @@
 #include "mp3_player.h"
 #include "../config.h"
+#include "../core/navigation.h"
+
+#include "esp_heap_caps.h"
 
 #include "../services/audio.h"
 
@@ -86,6 +89,16 @@ static unsigned long pauseStartMillis  = 0;
 static int           scrollOffset     = 0;
 static unsigned long lastScrollMillis = 0;
 
+static void printAudioHeap(const char* label) {
+    Serial.printf(
+        "[AUDIO HEAP] %s | free=%u | largest=%u | min=%u\n",
+        label,
+        ESP.getFreeHeap(),
+        heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),
+        ESP.getMinFreeHeap()
+    );
+}
+
 // ============================================================
 // AUDIO PIPELINE (owned by this file)
 // ============================================================
@@ -99,6 +112,7 @@ static unsigned long lastScrollMillis = 0;
 // actually initializes.
 //
 // ============================================================
+
 static MP3DecoderHelix& getPlayerDecoder() {
 
     static MP3DecoderHelix playerDecoder;
@@ -196,7 +210,6 @@ static bool isMp3(const String& name) {
     lower.toLowerCase();
     return lower.endsWith(".mp3");
 }
-
 static void scanPlaylists() {
 
     String names[MAX_PLAYLISTS];
@@ -209,11 +222,26 @@ static void scanPlaylists() {
         return;
     }
 
+    Serial.printf("PLAYER: /music contains %d entries\n", count);
+
+    for (int i = 0; i < count; i++) {
+        Serial.printf(
+            "  [%d] %s | %s\n",
+            i,
+            names[i].c_str(),
+            isDir[i] ? "DIRECTORY" : "FILE"
+        );
+    }
+
     playlistCount = 0;
 
     for (int i = 0; i < count && playlistCount < MAX_PLAYLISTS; i++) {
         if (isDir[i]) {
-            names[i].toCharArray(playlistNames[playlistCount], NAME_LEN);
+            names[i].toCharArray(
+                playlistNames[playlistCount],
+                NAME_LEN
+            );
+
             playlistCount++;
         }
     }
@@ -252,6 +280,18 @@ static void loadPlaylist(int index) {
 // PLAYBACK CONTROL
 // ============================================================
 
+static bool audioPipelineInitialized = false;
+
+static void initPlayerPipeline() {
+
+    if (audioPipelineInitialized) return;
+
+    getVolumeOut().begin();
+    getPlayerDecoderStream().begin();
+
+    audioPipelineInitialized = true;
+}
+
 static void startTrack(int index) {
 
     if (index < 0 || index >= trackCount || currentPlaylistIndex < 0) return;
@@ -287,8 +327,21 @@ static void startTrack(int index) {
     currentTrackIndex = index;
     baseSampleRate = 0;
 
+    
+    
+    printAudioHeap("before Bluetooth");
+
+    initAudio();
+
+    printAudioHeap("after Bluetooth");
+
+    getVolumeOut().begin();
+
+    printAudioHeap("after VolumeStream");
+
     getPlayerDecoderStream().begin();
-    getPlayerCopier().begin(getPlayerDecoderStream(), playerFile);
+
+    printAudioHeap("after Decoder");
 
     trackStartMillis = millis();
     pausedAccumMillis = 0;
@@ -894,9 +947,9 @@ static void handleNowPlayingInput(PlayerAction action) {
 
 void mp3PlayerInit() {
 
-    initAudio(); // Bluetooth A2DP source setup lives in audio.cpp
-
-    getVolumeOut().begin(); // wrap the shared Bluetooth output with software volume control
+    printAudioHeap("before Bluetooth");
+    initAudio();
+    printAudioHeap("after Bluetooth");
 
     randomSeed(micros());
 
@@ -938,12 +991,29 @@ void mp3PlayerDraw() {
     }
 }
 
-void mp3PlayerHandleInput(PlayerAction action) {
-    switch (currentScreen) {
-        case SCREEN_PLAYLIST_MENU: handlePlaylistMenuInput(action); break;
-        case SCREEN_TRACK_MENU:    handleTrackMenuInput(action);    break;
-        case SCREEN_NOW_PLAYING:   handleNowPlayingInput(action);   break;
+bool mp3PlayerHandleInput(PlayerAction action) {
+
+    if (currentScreen == SCREEN_PLAYLIST_MENU &&
+        action == PLAYER_NAV_BACK) {
+
+        return true; // tell app navigation: exit MP3 player
     }
+
+    switch (currentScreen) {
+        case SCREEN_PLAYLIST_MENU:
+            handlePlaylistMenuInput(action);
+            break;
+
+        case SCREEN_TRACK_MENU:
+            handleTrackMenuInput(action);
+            break;
+
+        case SCREEN_NOW_PLAYING:
+            handleNowPlayingInput(action);
+            break;
+    }
+
+    return false;
 }
 
 bool mp3PlayerIsActive() {
@@ -951,6 +1021,13 @@ bool mp3PlayerIsActive() {
 }
 
 void handleMP3Player() {
+
+    static bool initialized = false;
+
+    if (!initialized) {
+        mp3PlayerInit();
+        initialized = true;
+    }
 
     PlayerAction action;
     bool hasAction = false;
@@ -960,6 +1037,8 @@ void handleMP3Player() {
     // ========================================================
 
     char key = getKey();
+
+    
 
     switch (key) {
 
@@ -1083,8 +1162,12 @@ void handleMP3Player() {
     // ========================================================
 
     if (hasAction) {
-        mp3PlayerHandleInput(action);
+        if (mp3PlayerHandleInput(action)) {
+            returnHome();
+            return;
+        }
     }
+
 
     // ========================================================
     // KEEP AUDIO RUNNING

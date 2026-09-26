@@ -27,7 +27,8 @@ namespace {
         sizeof(homePage0) / sizeof(homePage0[0]);
 
     const char* homePage1[] = {
-        "WikiReader"
+        "WikiReader",
+        "MP3 Player"
     };
 
     constexpr int HOME_PAGE1_COUNT =
@@ -265,10 +266,17 @@ void handleHome() {
           break;
       }
 
-    } else {
+    } else if (homePageIndex == 1) {
 
-      // Page 2 placeholder.
-      currentApp = APP_WIKIREADER;
+      switch (homeMenuIndex) {
+        case 0:
+          currentApp = APP_WIKIREADER;
+          break;
+
+        case 1:
+          currentApp = APP_MP3PLAYER;
+          break;
+      }
     }
   }
 }
