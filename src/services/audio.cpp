@@ -5,272 +5,158 @@
 
 #include "audio.h"
 
-#include "esp_heap_caps.h"
-
 #include "../config.h"
 #include "../hardware/sd_card.h"
-
-#include <SD.h>
+#include "../hardware/display.h"
 
 #include "AudioTools.h"
 #include "AudioTools/Communication/A2DPStream.h"
-#include "AudioTools/AudioCodecs/CodecMP3Helix.h"
-
-namespace {
-    
-    static void printAudioHeap(const char* label) {
-        Serial.printf(
-            "[AUDIO HEAP] %s | free=%u | largest=%u | min=%u\n",
-            label,
-            ESP.getFreeHeap(),
-            heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),
-            ESP.getMinFreeHeap()
-        );
-
-        Serial.printf(
-            "[INTERNAL] free=%u largest=%u\n",
-            heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
-            heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)
-        );
-    }
-
-}
 
 // ============================================================
-// AUDIO OBJECT ACCESSORS
+// AUDIO OBJECTS
 // ============================================================
-// These are function-local static objects.
-//
+
 // IMPORTANT:
-// Do NOT make MP3DecoderHelix a global object.
-// Its constructor was crashing during global initialization,
-// before setup() even started.
+// Keep A2DPStream global because it is the Bluetooth output object,
+// but DO NOT make MP3DecoderHelix global.
 //
-// Function-local static objects are constructed only when
-// these functions are first called, which happens from
-// initAudio() after the ESP32 has entered setup().
+// MP3DecoderHelix has been observed to crash during ESP32 global
+// initialization, so the MP3 pipeline is owned lazily by mp3_player.cpp.
+
+A2DPStream bluetoothOutput;
+
+// ============================================================
+// ACCESSORS
 // ============================================================
 
 A2DPStream& getBluetoothOutput() {
-
-    static A2DPStream bluetoothOutput;
-
     return bluetoothOutput;
 }
-
-
-MP3DecoderHelix& getMP3Decoder() {
-
-    static MP3DecoderHelix mp3Decoder;
-
-    return mp3Decoder;
-}
-
-
-EncodedAudioStream& getDecoderStream() {
-
-    static EncodedAudioStream decoderStream(
-        &getBluetoothOutput(),
-        &getMP3Decoder()
-    );
-
-    return decoderStream;
-}
-
-
-StreamCopy& getCopier() {
-
-    static StreamCopy copier;
-
-    return copier;
-}
-
-
-// File is fine as a global object.
-File audioFile;
 
 // ============================================================
 // STATE
 // ============================================================
 
 static bool audioReady = false;
-static bool audioPlaying = false;
 
 // ============================================================
 // INITIALIZATION
 // ============================================================
+
 bool initAudio() {
 
+    if (audioReady) {
+        return true;
+    }
+
     if (!isSDReady()) {
-        Serial.println("AUDIO: SD not ready");
-        return false;
-    }
-
-    AudioToolsLogger.begin(Serial, AudioToolsLogLevel::Info);
-
-    // --- 1. Build & prime the decoder FIRST, while heap is least
-    //        fragmented and nothing else is competing for it. ---
-    printAudioHeap("before decoder init");
-
-    EncodedAudioStream& decoderStream = getDecoderStream();
-    decoderStream.begin();
-    getCopier();
-
-    printAudioHeap("after decoder init");
-
-    // --- 2. THEN bring up Bluetooth. By the time its background
-    //        task starts negotiating AVRCP/SDP channels, the decoder
-    //        allocation is already done and out of the way. ---
-    Serial.println("Initializing Bluetooth audio...");
-
-
-    Serial.printf(
-        "[BT HEAP] internal=%u largest=%u\n",
-        heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
-        heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)
-    );
-
-    Serial.printf(
-        "[BT HEAP] 8bit=%u largest=%u\n",
-        heap_caps_get_free_size(MALLOC_CAP_8BIT),
-        heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)
-    );
-
-    Serial.printf(
-        "[BT HEAP] task watermark=%u\n",
-        uxTaskGetStackHighWaterMark(nullptr)
-    );
-
-    A2DPStream& bluetoothOutput = getBluetoothOutput();
-    auto config = bluetoothOutput.defaultConfig(TX_MODE);
-    config.name = "Robot Airbuds T30";
-    config.silence_on_nodata = true;
-    config.auto_reconnect = true;
-
-    Serial.println("Starting A2DP...");
-    bool started = bluetoothOutput.begin(config);
-
-    if (!started) {
-        Serial.println("AUDIO: A2DP initialization failed");
-        return false;
-    }
-
-    printAudioHeap("after Bluetooth");
-
-    Serial.println("Bluetooth audio ready");
-
-    audioReady = true;
-    return true;
-}
-
-// ============================================================
-// PLAY MP3
-// ============================================================
-
-bool audioPlay(
-    const char* path
-) {
-
-    if (!audioReady) {
 
         Serial.println(
-            "AUDIO: Not initialized"
+            "AUDIO: SD not ready"
         );
 
         return false;
     }
-
-    if (audioPlaying) {
-        audioStop();
-    }
-
-    if (!sdFileExists(path)) {
-
-        Serial.print(
-            "AUDIO: File not found: "
-        );
-
-        Serial.println(path);
-
-        return false;
-    }
-
-    Serial.print(
-        "AUDIO: Playing "
-    );
-
-    Serial.println(path);
-
-    audioFile =
-        SD.open(path);
-
-    if (!audioFile) {
-
-        Serial.println(
-            "AUDIO: Failed to open file"
-        );
-
-        return false;
-    }
-
-    EncodedAudioStream& decoderStream =
-        getDecoderStream();
-
-    StreamCopy& copier =
-        getCopier();
-
-    // Feed the MP3 file into the decoder.
-    copier.begin(
-        decoderStream,
-        audioFile
-    );
-
-    audioPlaying = true;
-
-    return true;
-}
-
-// ============================================================
-// STOP
-// ============================================================
-
-void audioStop() {
-
-    if (!audioPlaying)
-        return;
 
     Serial.println(
-        "AUDIO: Stopping"
+        "Initializing Bluetooth audio..."
     );
 
-    audioPlaying = false;
+    AudioToolsLogger.begin(
+        Serial,
+        AudioToolsLogLevel::Info
+    );
 
-    if (audioFile) {
-        audioFile.close();
+    auto config =
+        bluetoothOutput.defaultConfig(
+            TX_MODE
+        );
+
+    config.name =
+        "Robot Airbuds T30";
+
+    config.silence_on_nodata =
+        true;
+
+    // Keep automatic reconnect disabled while testing.
+    //
+    // With auto_reconnect enabled, the library may attempt to connect
+    // directly to a previously stored address instead of performing
+    // discovery by device name.
+
+    config.auto_reconnect =
+        false;
+
+    Serial.println(
+        "Starting A2DP..."
+    );
+
+    bool started = false;
+    const int maxAttempts = 3;
+
+    for (
+        int attempt = 1;
+        attempt <= maxAttempts && !started;
+        attempt++
+    ) {
+
+        Serial.print(
+            "AUDIO: connect attempt "
+        );
+
+        Serial.print(attempt);
+        Serial.print("/");
+        Serial.println(maxAttempts);
+
+        started =
+            bluetoothOutput.begin(
+                config
+            );
+
+        if (!started) {
+
+            Serial.println(
+                "AUDIO: A2DP connect attempt failed"
+            );
+
+            showMessage(
+                "BT RETRY",
+                String("Attempt ") + attempt + "/" + maxAttempts,
+                800
+            );
+
+            delay(1500);
+        }
     }
+
+    if (!started) {
+
+        Serial.println(
+            "AUDIO: A2DP initialization failed"
+        );
+
+        showMessage(
+            "BT FAILED",
+            "Check pairing mode",
+            1500
+        );
+
+        return false;
+    }
+
+    Serial.println(
+        "Bluetooth audio ready"
+    );
+
+    audioReady = true;
+
+    return true;
 }
 
 // ============================================================
-// UPDATE
+// STATE QUERY
 // ============================================================
 
-void audioUpdate() {
-
-    if (!audioReady)
-        return;
-
-    if (!audioPlaying)
-        return;
-
-    StreamCopy& copier =
-        getCopier();
-
-    if (!copier.copy()) {
-
-        Serial.println(
-            "AUDIO: Playback finished"
-        );
-
-        audioStop();
-    }
+bool isAudioReady() {
+    return audioReady;
 }
