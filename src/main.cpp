@@ -18,6 +18,7 @@
 #include "apps/games/games.h"
 #include "apps/system.h"
 #include "apps/wiki/wiki_reader.h"
+#include "apps/chat_whatsapp.h"
 
 // ============================================================
 // SETUP
@@ -95,6 +96,10 @@ void loop() {
 
         case APP_WIKIREADER:
             handleWikiReader();
+            break;
+        
+        case APP_CHAT_WHATSAPP:
+            handleChatWhatsApp();
             break;
 
         default:

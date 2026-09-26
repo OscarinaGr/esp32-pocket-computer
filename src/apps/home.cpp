@@ -283,10 +283,8 @@ void handleHome() {
           break;
 
         case 2:
-          sendWhatsApp(
-            "6285810587789@c.us",
-            "Hello from my ESP32 Pocket Computer!"
-        );
+          currentApp = APP_CHAT_WHATSAPP;
+          break;
       }
     }
   }

@@ -1,12 +1,60 @@
-
 #pragma once
 
 #include <Arduino.h>
 
-// Sends a WhatsApp message through the Cloudflare Worker.
-//
-// chatId example:
-//   "628123456789@c.us"
-//
-// Returns true if the Worker accepts the request.
-bool sendWhatsApp(const char* chatId, const char* message);
+// ============================================================
+// WHATSAPP CHAT
+// ============================================================
+
+struct WhatsAppChat {
+    String chatId;
+    String name;
+    String type;
+    int unreadCount;
+};
+
+
+// ============================================================
+// WHATSAPP MESSAGE
+// ============================================================
+
+struct WhatsAppMessage {
+    String type;
+    String text;
+    String timestamp;
+};
+
+
+// ============================================================
+// SEND
+// ============================================================
+
+bool sendWhatsApp(
+    const char* chatId,
+    const char* message
+);
+
+
+// ============================================================
+// CHAT LIST
+// ============================================================
+
+bool getWhatsAppChats(
+    WhatsAppChat* chats,
+    int maxChats,
+    int& chatCount
+);
+
+
+// ============================================================
+// CHAT HISTORY
+// ============================================================
+
+bool getWhatsAppHistory(
+    const char* chatId,
+    WhatsAppMessage* messages,
+    int maxMessages,
+    int& messageCount
+);
+
+void testWhatsAppService();
